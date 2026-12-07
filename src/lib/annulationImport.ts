@@ -67,6 +67,48 @@ export type VerdictAnnulation =
   | { autorise: false; titre: string; detail: string }
 
 /**
+ * INTERRUPTEUR GÉNÉRAL — toute annulation d'import est refusée.
+ *
+ * Décidé par Clément le 2026-12-07, après le sinistre du même jour et un
+ * inventaire de ce qui restait possible une fois les cas les plus graves
+ * écartés. Trois trous subsistaient, et deux touchent la comptabilité :
+ *
+ *   - L'annulation supprime TOUS LES LETTRAGES faits à la main depuis
+ *     l'import, sans le dire. Annuler un import de factures de janvier, c'est
+ *     perdre trois semaines de lettrage.
+ *
+ *   - ELLE IGNORE LE VERROUILLAGE COMPTABLE. `export_id` n'est vérifié nulle
+ *     part : on peut supprimer des écritures déjà verrouillées et parties
+ *     chez l'expert-comptable. Le fichier qu'il détient décrirait alors des
+ *     écritures qui n'existent plus. C'est la contradiction directe de ce que
+ *     le verrouillage est censé garantir.
+ *
+ *   - Elle reste en plusieurs requêtes successives : une erreur inattendue
+ *     laisse un état à moitié détruit.
+ *
+ * Tant que les lots 1 et 2 ne sont pas livrés, le bouton ne doit rien pouvoir
+ * déclencher. Les verdicts par type, plus bas, restent en place : ils
+ * documentent ce qu'il faudra avoir réparé, et redeviennent actifs dès que
+ * cette constante repasse à `false`.
+ *
+ * NE PAS RALLUMER sans, au minimum : une annulation atomique côté SQL, le
+ * refus en présence d'un lettrage verrouillé, et la photo du « avant ».
+ */
+const ANNULATION_SUSPENDUE = true
+
+const REFUS_GENERAL: VerdictAnnulation = {
+  autorise: false,
+  titre: 'Annulation d\'import temporairement désactivée',
+  detail:
+    'Le 7 décembre, une annulation a supprimé définitivement des factures et des lettrages '
+    + 'sans rapport avec l\'import concerné. Le mécanisme est en cours de refonte : il saura '
+    + 'bientôt restaurer l\'état d\'avant au lieu de supprimer. '
+    + 'En attendant, pour repartir de zéro lors d\'une mise en service, utilisez la '
+    + 'Réinitialisation complète. Pour revenir sur un import précis, passez par une '
+    + 'restauration de sauvegarde.',
+}
+
+/**
  * L'annulation de cet import est-elle sûre en l'état du code ?
  *
  * Le refus n'est pas une précaution de principe : chaque cas correspond à une
@@ -76,6 +118,9 @@ export function verdictAnnulation(
   type: string,
   nbLignes: number | null | undefined,
 ): VerdictAnnulation {
+  // L'interrupteur général passe avant tout le reste.
+  if (ANNULATION_SUSPENDUE) return REFUS_GENERAL
+
   const n = nbLignes ?? 0
 
   switch (type as TypeImport) {
