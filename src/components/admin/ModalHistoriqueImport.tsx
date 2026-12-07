@@ -5,9 +5,39 @@ import toast from 'react-hot-toast'
 import { ModalBase } from './ModalBase'
 import { IcClock } from '../Icones'
 import type { ImportRecord } from '../../hooks/useAdmin'
+import { verdictAnnulation } from '../../lib/annulationImport'
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * Pourquoi l'annulation est indisponible, dit a l'endroit ou on la cherchait.
+ *
+ * Un bouton simplement grise laisse croire a une panne, et l'operateur
+ * reessaie ou contourne. On explique donc, et on dit quoi faire a la place.
+ */
+function ExplicationRefus({ imp }: { imp: ImportRecord }) {
+  const [ouvert, setOuvert] = useState(false)
+  const verdict = verdictAnnulation(imp.type, imp.nb_lignes_inserees)
+  if (verdict.autorise) return null
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        onClick={() => setOuvert(o => !o)}
+        className="text-[11px] font-semibold text-gray-400 border border-gray-200 px-2.5 py-1 rounded cursor-help hover:bg-gray-50 transition-colors whitespace-nowrap"
+      >
+        Annulation indisponible {ouvert ? '▴' : '▾'}
+      </button>
+      {ouvert && (
+        <div className="text-left bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 max-w-[340px]">
+          <p className="text-[11px] font-bold text-amber-800">{verdict.titre}</p>
+          <p className="text-[11px] text-amber-700 mt-1 leading-relaxed">{verdict.detail}</p>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function ModalHistoriqueImport({ onClose }: { onClose: () => void }) {
@@ -28,6 +58,19 @@ export function ModalHistoriqueImport({ onClose }: { onClose: () => void }) {
   useEffect(() => { charger() }, [charger])
 
   async function handleAnnuler(imp: ImportRecord) {
+    // GARDE-FOU EN PREMIER, avant la moindre requete.
+    //
+    // L'ecran masque deja le bouton quand l'annulation est interdite, mais
+    // l'interdiction doit vivre ici aussi : c'est le seul endroit par lequel
+    // la suppression passe. Une protection qui ne tient qu'a l'affichage n'en
+    // est pas une.
+    const verdict = verdictAnnulation(imp.type, imp.nb_lignes_inserees)
+    if (!verdict.autorise) {
+      toast.error(verdict.titre)
+      setConfirmImport(null)
+      return
+    }
+
     setChargement(true)
     try {
       if (imp.type === 'csv_bancaire') {
@@ -124,7 +167,9 @@ export function ModalHistoriqueImport({ onClose }: { onClose: () => void }) {
                   <td className="px-3 py-3 text-center font-mono text-gray-700">{imp.nb_lignes_inserees ?? 0}</td>
                   <td className="px-3 py-3 text-gray-500 whitespace-nowrap">{fmtDate(imp.cree_le)}</td>
                   <td className="px-3 py-3 text-right">
-                    {confirmImport === imp.id ? (
+                    {!verdictAnnulation(imp.type, imp.nb_lignes_inserees).autorise ? (
+                      <ExplicationRefus imp={imp} />
+                    ) : confirmImport === imp.id ? (
                       <div className="flex items-center gap-2 justify-end">
                         <span className="text-[11px] text-red-600 font-medium">Confirmer ?</span>
                         <button onClick={() => handleAnnuler(imp)} disabled={chargement} className="text-[11px] font-bold text-white bg-red-500 hover:bg-red-600 px-2.5 py-1 rounded disabled:opacity-50">Oui</button>

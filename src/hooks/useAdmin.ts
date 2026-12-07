@@ -26,56 +26,16 @@ export function useAdmin() {
 
   useEffect(() => { chargerImports() }, [chargerImports])
 
-  async function annulerImport(imp: ImportRecord): Promise<boolean> {
-    setChargement(true)
-    try {
-      if (imp.type === 'csv_bancaire') {
-        // 1. Récupérer les IDs des lignes bancaires de cet import
-        const { data: lignes } = await supabase
-          .from('lignes_bancaires')
-          .select('id_operation')
-          .eq('import_id', imp.id)
-        const ids = (lignes ?? []).map((l: { id_operation: string }) => l.id_operation)
-
-        // 2. Supprimer les lettrages liés (trigger met à jour reste_du automatiquement)
-        if (ids.length > 0) {
-          const { error } = await supabase.from('lettrages').delete().in('id_ligne_bancaire', ids)
-          if (error) throw error
-        }
-        // 3. Supprimer les lignes bancaires
-        const { error: e2 } = await supabase.from('lignes_bancaires').delete().eq('import_id', imp.id)
-        if (e2) throw e2
-      } else {
-        // xlsx_factures
-        // 1. Récupérer les numéros de factures de cet import
-        const { data: facs } = await supabase
-          .from('factures')
-          .select('numero_piece')
-          .eq('import_id', imp.id)
-        const nums = (facs ?? []).map((f: { numero_piece: string }) => f.numero_piece)
-
-        // 2. Supprimer les lettrages liés
-        if (nums.length > 0) {
-          const { error } = await supabase.from('lettrages').delete().in('numero_facture', nums)
-          if (error) throw error
-        }
-        // 3. Supprimer les factures
-        const { error: e2 } = await supabase.from('factures').delete().eq('import_id', imp.id)
-        if (e2) throw e2
-      }
-
-      // 4. Supprimer l'enregistrement import
-      await supabase.from('imports').delete().eq('id', imp.id)
-      toast.success('Import annulé.')
-      await chargerImports()
-      return true
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erreur lors de l\'annulation.')
-      return false
-    } finally {
-      setChargement(false)
-    }
-  }
+  // annulerImport a ete supprime le 2026-12-07.
+  //
+  // Cette fonction etait DU CODE MORT — declaree, exportee, jamais appelee —
+  // et portait une version encore plus dangereuse que celle de la modale :
+  // elle ne reconnaissait que deux types d import et traitait tous les autres
+  // comme des factures. Pour un import de clients, elle supprimait zero ligne
+  // puis effacait la ligne d historique en annoncant « Import annule ».
+  //
+  // L annulation vit desormais au seul endroit ou elle est visible, dans
+  // ModalHistoriqueImport, et passe par le garde-fou de src/lib/annulationImport.ts.
 
   async function supprimerLettrages(debut: string, fin: string): Promise<number> {
     setChargement(true)
@@ -128,5 +88,5 @@ export function useAdmin() {
     }
   }
 
-  return { imports, chargement, chargerImports, annulerImport, supprimerLettrages, resetComplet }
+  return { imports, chargement, chargerImports, supprimerLettrages, resetComplet }
 }
