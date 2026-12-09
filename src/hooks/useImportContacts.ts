@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parserCSV, parserXLSX } from '../lib/parseursImport'
 import { CHAMPS_CONTACTS } from '../lib/champsImport'
+import { photographier, executerSousFilet } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -83,6 +84,10 @@ export function useImportContacts() {
       .from('imports')
       .select('id, cree_le')
       .eq('hash_fichier', hash)
+      // Un import echoue ou annule n'a rien laisse en base : son fichier doit
+      // pouvoir etre rejoue. Sans ce filtre, garder la ligne au lieu de
+      // l'effacer (migration 197) bloquerait toute nouvelle tentative.
+      .in('statut', ['en_cours', 'termine'])
       .maybeSingle()
     const dejaImporte = d1 as unknown as RowImportRef | null
     if (dejaImporte) {
@@ -246,6 +251,8 @@ export function useImportContacts() {
           nb_lignes_inserees: resultat.nb_nouvelles + resultat.nb_doublons,
           nb_lignes_doublons: 0,
           cree_par: utilisateur?.id ?? null,
+          // Voir migration 197 : un import garde sa ligne même s'il échoue.
+          statut: 'en_cours' as const,
         } as never)
         .select('id')
         .single()
@@ -253,13 +260,42 @@ export function useImportContacts() {
       const importRec = d2 as unknown as RowImportId | null
       if (!importRec) throw new Error('Enregistrement d\'import non créé.')
 
-      try {
+      return await executerSousFilet(importRec.id, async () => {
         // Séparer les lignes à supprimer (actif = false) des lignes à upsert
         const aSupprimer = resultat.lignes_a_inserer.filter(
           l => String(l['delete'] ?? '').toLowerCase() === 'delete'
         )
         const aUpsert = resultat.lignes_a_inserer.filter(
           l => String(l['delete'] ?? '').toLowerCase() !== 'delete'
+        )
+
+        // ── LA PHOTO, AVANT LA MOINDRE ÉCRITURE ──────────────────────────
+        //
+        // C'est le seul import qui SUPPRIME des lignes, et une suppression ne
+        // se devine pas : sans photo, un contact effacé par la colonne
+        // « delete » ne pourrait jamais être recréé. Il est archivé en
+        // 'supprimee', ce qui autorise l'annulation à le réinsérer tel quel.
+        //
+        // Les lignes upsertées sont archivées en 'ecrasee'. On envoie toutes
+        // les clés : la fonction SQL ne retient que celles qui existent déjà
+        // et ignore les créations, qui se défont par leur import_id.
+        //
+        // L'email est mis en minuscules des deux côtés — ici comme dans
+        // l'upsert plus bas. Une clé qui ne correspondrait pas à la ligne
+        // réelle produirait une photo vide, donc un faux filet.
+        const cle = (l: Record<string, unknown>) => ({
+          email:       String(l['email'] ?? '').toLowerCase().trim(),
+          code_client: String(l['code_client'] ?? ''),
+        })
+
+        await photographier(
+          importRec.id, 'contacts_client',
+          aSupprimer.filter(l => l['email'] && l['code_client']).map(cle),
+          'supprimee',
+        )
+        await photographier(
+          importRec.id, 'contacts_client',
+          aUpsert.filter(l => l['email'] && l['code_client']).map(cle),
         )
 
         // Supprimer les contacts marqués delete
@@ -295,12 +331,9 @@ export function useImportContacts() {
             .upsert(lot as never, { onConflict: 'organisation_id,email,code_client', ignoreDuplicates: false })
           if (error) throw error
         }
-      } catch (err) {
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
-      }
 
-      return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles + resultat.nb_doublons }
+        return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles + resultat.nb_doublons }
+      })
     } finally {
       setChargement(false)
     }

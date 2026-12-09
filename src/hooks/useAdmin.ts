@@ -4,11 +4,23 @@ import toast from 'react-hot-toast'
 
 export interface ImportRecord {
   id: string
-  type: 'csv_bancaire' | 'xlsx_factures'
+  // Six types existent réellement. Le type ne listait que les deux premiers,
+  // hérités de la version initiale : l'écran d'historique affichait donc
+  // « Factures » pour un import de contacts.
+  type:
+    | 'csv_bancaire'
+    | 'xlsx_factures'
+    | 'import_lettrage'
+    | 'import_clients'
+    | 'import_contacts'
+    | 'maj_statut_facture'
   nom_fichier: string | null
   nb_lignes_inserees: number | null
   nb_lignes_doublons: number | null
   cree_le: string
+  // Voir migration 197. Un import qui échoue garde désormais sa ligne au lieu
+  // de l'effacer, et reste annulable — c'est même son usage principal.
+  statut: 'en_cours' | 'termine' | 'echoue' | 'annule'
 }
 
 export function useAdmin() {
@@ -18,7 +30,7 @@ export function useAdmin() {
   const chargerImports = useCallback(async () => {
     const { data } = await supabase
       .from('imports')
-      .select('id, type, nom_fichier, nb_lignes_inserees, nb_lignes_doublons, cree_le')
+      .select('id, type, nom_fichier, nb_lignes_inserees, nb_lignes_doublons, cree_le, statut')
       .order('cree_le', { ascending: false })
       .limit(20)
     setImports((data as unknown as ImportRecord[]) ?? [])

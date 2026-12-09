@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parseDate, parseNombre, parserCSV, parserXLSX } from '../lib/parseursImport'
 import { toLocalIso } from '../lib/dates'
 import { CHAMPS_LETTRAGES } from '../lib/champsImport'
+import { executerSousFilet } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -194,6 +195,8 @@ export function useImportLettrage() {
           nb_lignes_inserees: resultat.nb_nouvelles,
           nb_lignes_doublons: 0,
           cree_par: utilisateur?.id ?? null,
+          // Voir migration 197 : un import garde sa ligne même s'il échoue.
+          statut: 'en_cours' as const,
         } as never)
         .select('id')
         .single()
@@ -202,7 +205,11 @@ export function useImportLettrage() {
       if (!importRec) throw new Error('Enregistrement d\'import non créé.')
 
       // Insertion des lettrages par lots — le trigger sync_reste_du met à jour factures.reste_du
-      try {
+      //
+      // Aucune photo : ajout pur, chaque lettrage porte l'import_id. Défaire,
+      // c'est supprimer les lettrages de cet import — et le trigger rend son
+      // montant à reste_du au passage, donc les factures suivent toutes seules.
+      return await executerSousFilet(importRec.id, async () => {
         for (let i = 0; i < resultat.lignes_a_inserer.length; i += 500) {
           const lot = resultat.lignes_a_inserer.slice(i, i + 500).map(l => ({
             ...l,
@@ -212,12 +219,9 @@ export function useImportLettrage() {
           const { error } = await supabase.from('lettrages').insert(lot as never)
           if (error) throw new Error(`Erreur insertion lettrages : ${error.message}`)
         }
-      } catch (err) {
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
-      }
 
-      return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+        return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+      })
     } finally {
       setChargement(false)
     }

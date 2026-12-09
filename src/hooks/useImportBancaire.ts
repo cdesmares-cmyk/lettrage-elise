@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parseDate, parseNombre, parserCSV, parserXLSX } from '../lib/parseursImport'
 import { CHAMPS_BANCAIRES } from '../lib/champsImport'
+import { executerSousFilet } from '../lib/photoImport'
 
 async function parserFichier(fichier: File) {
   const ext = fichier.name.split('.').pop()?.toLowerCase()
@@ -68,6 +69,10 @@ export function useImportBancaire() {
       .from('imports')
       .select('id, cree_le')
       .eq('hash_fichier', hash)
+      // Un import echoue ou annule n'a rien laisse en base : son fichier doit
+      // pouvoir etre rejoue. Sans ce filtre, garder la ligne au lieu de
+      // l'effacer (migration 197) bloquerait toute nouvelle tentative.
+      .in('statut', ['en_cours', 'termine'])
       .maybeSingle()
     const dejaimporte = d1 as unknown as RowImportRef | null
     if (dejaimporte) {
@@ -174,6 +179,8 @@ export function useImportBancaire() {
           nb_lignes_inserees: resultat.nb_nouvelles,
           nb_lignes_doublons: resultat.nb_doublons,
           cree_par: utilisateur?.id ?? null,
+          // Voir migration 197 : un import garde sa ligne même s'il échoue.
+          statut: 'en_cours' as const,
         } as never)
         .select('id')
         .single()
@@ -181,7 +188,12 @@ export function useImportBancaire() {
       const importRec = d3 as unknown as RowImportId | null
       if (!importRec) throw new Error('Enregistrement d\'import non créé.')
 
-      try {
+      // AUCUNE PHOTO ICI, et c'est voulu. Cet import n'écrit que des lignes
+      // neuves, toutes tamponnées de son import_id : leur état d'avant est
+      // l'absence, et défaire une création c'est simplement la supprimer.
+      // Archiver quoi que ce soit coûterait du volume pour une information
+      // que le tampon donne déjà.
+      return await executerSousFilet(importRec.id, async () => {
         for (let i = 0; i < resultat.lignes_a_inserer.length; i += 500) {
           const lot = resultat.lignes_a_inserer.slice(i, i + 500).map(l => ({
             ...l,
@@ -191,13 +203,9 @@ export function useImportBancaire() {
           const { error } = await supabase.from('lignes_bancaires').insert(lot as never)
           if (error) throw error
         }
-      } catch (err) {
-        // Nettoyage : supprimer l'import si l'insertion des lignes échoue
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
-      }
 
-      return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+        return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+      })
     } finally {
       setChargement(false)
     }

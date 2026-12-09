@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parserCSV, parserXLSX } from '../lib/parseursImport'
 import { CHAMPS_STATUT_FACTURE } from '../lib/champsImport'
 import { lireStatut, libelleStatut, exemplesValeursAcceptees } from '../lib/statutsFacture'
+import { photographier, executerSousFilet } from '../lib/photoImport'
 import type { StatutFacture } from '../types/client'
 import type {
   LigneMapping, LigneApercu, ResultatAnalyse, ResultatValidation, ResultatImport,
@@ -102,6 +103,10 @@ export function useImportStatutFacture() {
       .from('imports')
       .select('id, cree_le')
       .eq('hash_fichier', hash)
+      // Un import echoue ou annule n'a rien laisse en base : son fichier doit
+      // pouvoir etre rejoue. Sans ce filtre, garder la ligne au lieu de
+      // l'effacer (migration 197) bloquerait toute nouvelle tentative.
+      .in('statut', ['en_cours', 'termine'])
       .maybeSingle()
     const dejaImporte = d1 as unknown as RowImportRef | null
     if (dejaImporte) {
@@ -199,6 +204,8 @@ export function useImportStatutFacture() {
           nb_lignes_inserees: resultat.nb_nouvelles,
           nb_lignes_doublons: resultat.nb_doublons,
           cree_par: utilisateur?.id ?? null,
+          // Voir migration 197 : un import garde sa ligne même s'il échoue.
+          statut: 'en_cours' as const,
         } as never)
         .select('id')
         .single()
@@ -206,7 +213,24 @@ export function useImportStatutFacture() {
       const importRec = d2 as unknown as RowImportId | null
       if (!importRec) throw new Error("Enregistrement d'import non créé.")
 
-      try {
+      return await executerSousFilet(importRec.id, async () => {
+        // ── LA PHOTO, AVANT LA MOINDRE ÉCRITURE ────────────────────────────
+        //
+        // Cet import ne crée rien : il remplace une valeur sur des factures
+        // qui existent déjà. Il n'a donc AUCUN marqueur import_id à poser, et
+        // sans photo l'annulation ne pouvait rien faire du tout — elle se
+        // contentait d'effacer la ligne d'historique en annonçant « Import
+        // annulé » alors que les statuts restaient changés.
+        //
+        // Avec la photo, c'est l'inverse : tout ce que cet import fait est
+        // intégralement réversible, puisque chaque facture touchée porte son
+        // état d'avant dans l'archive.
+        await photographier(
+          importRec.id,
+          'factures',
+          (resultat.statuts_a_appliquer ?? []).map(a => ({ numero_piece: a.numero_piece })),
+        )
+
         // Un UPDATE par statut cible, et non un par facture : trois requêtes au
         // lieu de plusieurs centaines. Le lot est plafonné parce que les
         // numéros partent dans l'URL — au-delà, le serveur la refuse.
@@ -229,15 +253,9 @@ export function useImportStatutFacture() {
             if (error) throw error
           }
         }
-      } catch (err) {
-        // L'enregistrement d'import est retiré si l'écriture échoue : il
-        // laisserait croire à un import réussi, et son hash bloquerait toute
-        // nouvelle tentative avec le même fichier.
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
-      }
 
-      return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+        return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles }
+      })
     } finally {
       setChargement(false)
     }

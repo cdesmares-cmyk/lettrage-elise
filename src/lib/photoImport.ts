@@ -1,0 +1,188 @@
+// La photo du « avant », côté front : trois gestes, partagés par tous les imports.
+//
+// ─── POURQUOI CE MODULE EXISTE ─────────────────────────────────────────────
+//
+// Le 7 décembre 2026, l'annulation d'un import de clients a supprimé les
+// factures et les lettrages de 34 clients — des années d'historique. La cause
+// de fond n'était pas le code de l'annulation : c'est qu'un import peut
+// écraser une valeur sans que personne n'ait noté l'ancienne.
+//
+// Les migrations 197 et 198 ont posé la réponse en base. Ce module est la
+// moitié front : il appelle la photocopieuse AVANT que l'import écrive, et
+// il ferme proprement l'import, qu'il réussisse ou non.
+//
+// ─── LES TROIS GESTES, DANS CET ORDRE ──────────────────────────────────────
+//
+//   1. créer la ligne `imports` en statut 'en_cours'   (dans le hook)
+//   2. photographier()  AVANT la première écriture
+//   3. cloturerImport() si tout passe, echouerImport() sinon
+//
+// L'ordre n'est pas négociable. Photographier après avoir écrit ne donnerait
+// pas l'état d'avant mais l'état d'après : une photo qui ne sert à rien, et
+// pire, qui donnerait l'illusion d'un filet.
+//
+// ─── CE QU'ON NE PHOTOGRAPHIE PAS ──────────────────────────────────────────
+//
+// Les lignes que l'import CRÉE. Leur état d'avant est l'absence, et le
+// marqueur import_id suffit à les désigner au moment de défaire. Décision de
+// Clément du 2026-12-09 : « si besoin uniquement ».
+//
+// En pratique, on passe à photographier() toutes les clés du fichier : la
+// fonction SQL ne retient que celles qui existent déjà et ignore les autres.
+// Le tri se fait en base, là où la vérité est.
+
+import { supabase } from './supabase'
+
+/** Les cinq tables que la migration 197 autorise à archiver. */
+export type TableArchivable =
+  | 'clients'
+  | 'contacts_client'
+  | 'factures'
+  | 'lignes_bancaires'
+  | 'lettrages'
+
+/**
+ * Une clé désigne une ligne dans sa table, sous sa forme réelle :
+ *
+ *   clients          { code_dso: 'C001' }
+ *   contacts_client  { email: 'a@b.fr', code_client: 'C001' }
+ *   factures         { numero_piece: 'F2026-001' }
+ *
+ * `organisation_id` ne s'y met JAMAIS : la fonction SQL l'ajoute elle-même
+ * depuis l'utilisateur connecté. Le laisser passer par le navigateur
+ * reviendrait à laisser l'appelant désigner une autre organisation.
+ */
+export type CleArchive = Record<string, string>
+
+// Les clés partent dans le corps de la requête, pas dans l'URL : la limite
+// des 24 Ko d'URL qui casse les filtres .in() ne s'applique pas ici. On lotit
+// quand même, pour ne pas envoyer un corps de plusieurs mégaoctets d'un coup
+// et pour que l'échec éventuel porte sur 500 lignes et non sur 10 000.
+const TAILLE_LOT = 500
+
+/**
+ * Photographie les lignes existantes qu'un import va écraser ou supprimer.
+ *
+ * À appeler AVANT la première écriture. Retourne le nombre de lignes
+ * réellement archivées — zéro est une réponse normale et fréquente : un
+ * import qui ne fait qu'ajouter n'écrase rien.
+ *
+ * Une erreur ici FAIT ÉCHOUER L'IMPORT, volontairement. Un import qui
+ * s'exécute sans filet est précisément ce qu'on vient de corriger : mieux
+ * vaut refuser d'importer que d'importer sans pouvoir revenir en arrière.
+ */
+export async function photographier(
+  importId: string,
+  table: TableArchivable,
+  cles: CleArchive[],
+  action: 'ecrasee' | 'supprimee' = 'ecrasee',
+): Promise<number> {
+  if (cles.length === 0) return 0
+
+  let total = 0
+  for (let i = 0; i < cles.length; i += TAILLE_LOT) {
+    const { data, error } = await supabase.rpc('archiver_avant_import' as never, {
+      p_import_id:   importId,
+      p_table_cible: table,
+      p_cles:        cles.slice(i, i + TAILLE_LOT),
+      p_action:      action,
+    } as never)
+    if (error) {
+      throw new Error(
+        `Archivage impossible avant l'import (${table}) : ${error.message}. `
+        + 'L\'import a été interrompu avant d\'écrire quoi que ce soit.'
+      )
+    }
+    total += Number(data ?? 0)
+  }
+  return total
+}
+
+/**
+ * L'import est allé au bout.
+ *
+ * Marque la ligne 'termine' et purge les photos au-delà des 20 derniers
+ * imports. La purge n'est pas critique : si elle échoue, on garde quelques
+ * photos de trop, ce qui ne casse rien. On ne fait donc pas échouer un import
+ * réussi pour ça.
+ */
+export async function cloturerImport(importId: string): Promise<void> {
+  // `photo_prise` n'est posé QU'ICI, et seulement si l'import est allé au
+  // bout. C'est le verrou d'antériorité de la migration 199 : un import qui
+  // n'a pas tourné avec la photocopieuse — tous ceux d'avant ce chantier, et
+  // tous ceux interrompus en route — reste à false, et l'annulation le refuse
+  // dès lors que son type écrase des lignes.
+  //
+  // Une photo partielle vaut une absence de photo : c'est pourquoi un import
+  // interrompu ne la pose pas, même s'il a archivé quelque chose.
+  await supabase
+    .from('imports')
+    .update({ statut: 'termine', photo_prise: true } as never)
+    .eq('id', importId)
+
+  const { error } = await supabase.rpc('purge_imports_archive' as never, {} as never)
+  if (error) console.warn('Purge des photos d\'import ignorée :', error.message)
+}
+
+/**
+ * L'import s'est interrompu en cours de route.
+ *
+ * AVANT, chaque hook faisait `DELETE FROM imports WHERE id = ...` dans son
+ * catch. Il effaçait la trace de l'import, mais pas les lignes déjà écrites.
+ * Comme `import_id` est en ON DELETE SET NULL, les lignes touchées perdaient
+ * au passage leur seul lien vers leur origine : invisibles, et définitivement
+ * irrécupérables. C'était le cas le plus grave, et le seul sans filet.
+ *
+ * MAINTENANT, on garde la ligne, on la marque 'echoue', et on demande à
+ * l'annulation de défaire ce qui a été écrit. L'annulation est atomique :
+ * elle remet le classeur exactement dans l'état d'avant, ou elle ne fait
+ * rien.
+ *
+ * Le rollback peut lui-même échouer — un lettrage du périmètre déjà
+ * verrouillé comptablement, par exemple. Dans ce cas l'import reste en
+ * 'echoue' et l'écran d'historique l'affiche comme tel, avec son bouton
+ * Annuler : c'est à l'opérateur de trancher, pas à un code silencieux.
+ *
+ * Retourne true si le rollback a réussi.
+ */
+export async function echouerImport(importId: string): Promise<boolean> {
+  await supabase.from('imports').update({ statut: 'echoue' } as never).eq('id', importId)
+
+  const { error } = await supabase.rpc('annuler_import_atomique' as never, {
+    p_import_id: importId,
+  } as never)
+
+  if (error) {
+    console.warn('Rollback automatique impossible :', error.message)
+    return false
+  }
+  return true
+}
+
+/**
+ * Enveloppe les écritures d'un import.
+ *
+ * Tout ce qui est écrit dans `ecritures` est couvert : si quoi que ce soit
+ * lève, l'import est marqué échoué et le rollback est tenté. Le hook n'a
+ * plus à se souvenir de le faire dans chaque catch — c'est exactement le
+ * genre d'oubli qui a produit le sinistre.
+ */
+export async function executerSousFilet<T>(
+  importId: string,
+  ecritures: () => Promise<T>,
+): Promise<T> {
+  try {
+    const resultat = await ecritures()
+    await cloturerImport(importId)
+    return resultat
+  } catch (err) {
+    const rollbackOk = await echouerImport(importId)
+    const cause = err instanceof Error ? err.message : 'Erreur inconnue'
+    throw new Error(
+      rollbackOk
+        ? `${cause} — rien n'a été modifié, l'import a été entièrement défait.`
+        : `${cause} — ATTENTION : l'import n'a pas pu être défait automatiquement. `
+          + 'Ouvrez Admin › Historique d\'import pour l\'annuler à la main.',
+    )
+  }
+}

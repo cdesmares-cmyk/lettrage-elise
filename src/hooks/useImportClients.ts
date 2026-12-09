@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parserCSV, parserXLSX, parseBoolean } from '../lib/parseursImport'
 import { CHAMPS_CLIENTS } from '../lib/champsImport'
+import { photographier, executerSousFilet } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -64,6 +65,10 @@ export function useImportClients() {
       .from('imports')
       .select('id, cree_le')
       .eq('hash_fichier', hash)
+      // Un import echoue ou annule n'a rien laisse en base : son fichier doit
+      // pouvoir etre rejoue. Sans ce filtre, garder la ligne au lieu de
+      // l'effacer (migration 197) bloquerait toute nouvelle tentative.
+      .in('statut', ['en_cours', 'termine'])
       .maybeSingle()
     const dejaImporte = d1 as unknown as RowImportRef | null
     if (dejaImporte) {
@@ -225,6 +230,11 @@ export function useImportClients() {
           nb_lignes_inserees: resultat.nb_total,
           nb_lignes_doublons: 0,
           cree_par: utilisateur?.id ?? null,
+          // 'en_cours' tant que les écritures ne sont pas finies. Voir
+          // migration 197 : un import qui échoue garde désormais sa ligne au
+          // lieu de l'effacer, sans quoi les lignes déjà écrites perdent leur
+          // seul lien vers leur origine.
+          statut: 'en_cours' as const,
         } as never)
         .select('id')
         .single()
@@ -255,7 +265,27 @@ export function useImportClients() {
         )
       }
 
-      try {
+      // ── LA PHOTO, AVANT LA MOINDRE ÉCRITURE ────────────────────────────
+      //
+      // C'est CET import qui a détruit des années d'historique le 7 décembre
+      // 2026. La cause : l'upsert ci-dessous écrase les fiches des clients
+      // déjà en base et leur pose son import_id. Sans trace de l'état
+      // d'avant, l'annulation n'avait qu'un geste à offrir — supprimer.
+      //
+      // `codes_existants` est exactement ce qu'il faut : les codes que
+      // preparerImport a trouvés en base, donc les fiches qui vont être
+      // écrasées. Les autres codes du fichier sont des créations : elles se
+      // défont par leur import_id, sans photo.
+      //
+      // Si l'archivage échoue, photographier() lève et rien n'est écrit.
+      // C'est voulu : mieux vaut un import refusé qu'un import sans retour.
+      return await executerSousFilet(importRec.id, async () => {
+        await photographier(
+          importRec.id,
+          'clients',
+          (resultat.codes_existants ?? []).map(code => ({ code_dso: code })),
+        )
+
         for (let i = 0; i < resultat.lignes_a_inserer.length; i += 500) {
           const lot = resultat.lignes_a_inserer.slice(i, i + 500).map(row => {
             const r = { ...row } as Record<string, unknown>
@@ -294,12 +324,9 @@ export function useImportClients() {
             .upsert(facturesTampon.slice(i, i + 500) as never, { onConflict: 'organisation_id,numero_piece', ignoreDuplicates: true })
           if (error) throw error
         }
-      } catch (err) {
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
-      }
 
-      return { import_id: importRec.id, nb_inserees: resultat.nb_total }
+        return { import_id: importRec.id, nb_inserees: resultat.nb_total }
+      })
     } finally {
       setChargement(false)
     }

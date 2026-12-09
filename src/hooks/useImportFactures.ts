@@ -13,6 +13,7 @@ async function parserFichier(fichier: File) {
   })) : parserXLSX(fichier)
 }
 import { CHAMPS_FACTURES } from '../lib/champsImport'
+import { photographier, executerSousFilet } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -152,6 +153,10 @@ export function useImportFactures() {
         .from('imports')
         .select('id, cree_le')
         .eq('hash_fichier', hash)
+      // Un import echoue ou annule n'a rien laisse en base : son fichier doit
+      // pouvoir etre rejoue. Sans ce filtre, garder la ligne au lieu de
+      // l'effacer (migration 197) bloquerait toute nouvelle tentative.
+      .in('statut', ['en_cours', 'termine'])
         .maybeSingle()
       const dejaimporte = d1 as unknown as RowImportRef | null
       if (dejaimporte) {
@@ -244,10 +249,56 @@ export function useImportFactures() {
     }
   }
 
-  // Étape 4→succès : upsert clients → enregistrement import → insertion factures
+  // Étape 4→succès : enregistrement import → photo → clients → factures
+  //
+  // L'ORDRE A CHANGÉ LE 2026-12-09, et ce n'est pas cosmétique. Avant, les
+  // comptes clients et les factures tampon étaient écrits AVANT que la ligne
+  // `imports` existe. Ces lignes-là n'avaient donc aucun import_id, et si la
+  // suite échouait, plus rien ne permettait de les retrouver.
+  //
+  // Désormais la ligne d'import est créée en premier, en statut 'en_cours' :
+  // tout ce qui suit lui est rattachable, y compris en cas d'échec.
   async function executerImport(resultat: ResultatValidation): Promise<ResultatImport> {
     setChargement(true)
     try {
+      const { data: dImp, error: errImp } = await supabase
+        .from('imports')
+        .insert({
+          type: 'xlsx_factures' as const,
+          nom_fichier: resultat.nom_fichier,
+          hash_fichier: resultat.hash,
+          nb_lignes_total: resultat.nb_total,
+          nb_lignes_inserees: resultat.nb_nouvelles,
+          nb_lignes_doublons: resultat.nb_doublons,
+          cree_par: utilisateur?.id ?? null,
+          statut: 'en_cours' as const,
+        } as never)
+        .select('id')
+        .single()
+      if (errImp) throw errImp
+      const importRec = dImp as unknown as RowImportId | null
+      if (!importRec) throw new Error('Enregistrement d\'import non créé.')
+
+      return await executerSousFilet(importRec.id, async () => {
+      // ── LA PHOTO, AVANT LA MOINDRE ÉCRITURE ──────────────────────────────
+      //
+      // CET IMPORT N'EST PAS UN AJOUT PUR, contrairement à ce qu'on a cru
+      // jusqu'au 2026-12-09. L'étape 4, plus bas, écrit `reste_du` sur des
+      // factures qui existaient déjà — un doublon dont le fichier fournit un
+      // solde est mis à jour, pas ignoré.
+      //
+      // C'est le seul écrasement de cet import, et il porte sur un montant
+      // comptable. Sans photo, l'annulation supprimerait bien les factures
+      // créées mais laisserait ces soldes-là écrasés, sans rien dire.
+      //
+      // Les créations — factures neuves, comptes clients, factures tampon —
+      // ne sont pas photographiées : elles se défont par leur import_id.
+      await photographier(
+        importRec.id,
+        'factures',
+        (resultat.lignes_a_mettre_a_jour ?? []).map(l => ({ numero_piece: l.numero_piece })),
+      )
+
       // 1. Créer les comptes clients manquants (ON CONFLICT DO NOTHING — préserve les données existantes)
       const clientsUniques = [
         ...new Map(
@@ -285,37 +336,14 @@ export function useImportFactures() {
         }
       }
 
-      // 2. Enregistrement de l'import
-      const { data: d3, error: errImport } = await supabase
-        .from('imports')
-        .insert({
-          type: 'xlsx_factures' as const,
-          nom_fichier: resultat.nom_fichier,
-          hash_fichier: resultat.hash,
-          nb_lignes_total: resultat.nb_total,
-          nb_lignes_inserees: resultat.nb_nouvelles,
-          nb_lignes_doublons: resultat.nb_doublons,
-          cree_par: utilisateur?.id ?? null,
-        } as never)
-        .select('id')
-        .single()
-      if (errImport) throw errImport
-      const importRec = d3 as unknown as RowImportId | null
-      if (!importRec) throw new Error('Enregistrement d\'import non créé.')
-
-      // 3. Insertion des nouvelles factures par lots de 500 (import_id tracé pour annulation)
-      try {
-        for (let i = 0; i < resultat.lignes_a_inserer.length; i += 500) {
-          const lot = resultat.lignes_a_inserer.slice(i, i + 500).map((l: Record<string, unknown>) => ({
-            ...l,
-            import_id: importRec.id,
-          }))
-          const { error } = await supabase.from('factures').insert(lot as never)
-          if (error) throw error
-        }
-      } catch (err) {
-        await supabase.from('imports').delete().eq('id', importRec.id)
-        throw err
+      // 2. Insertion des nouvelles factures par lots de 500 (import_id tracé pour annulation)
+      for (let i = 0; i < resultat.lignes_a_inserer.length; i += 500) {
+        const lot = resultat.lignes_a_inserer.slice(i, i + 500).map((l: Record<string, unknown>) => ({
+          ...l,
+          import_id: importRec.id,
+        }))
+        const { error } = await supabase.from('factures').insert(lot as never)
+        if (error) throw error
       }
 
       // 4. Mise à jour reste_du uniquement pour les doublons avec solde fourni
@@ -350,6 +378,7 @@ export function useImportFactures() {
       }
 
       return { import_id: importRec.id, nb_inserees: resultat.nb_nouvelles, nb_pdfs }
+      })
     } finally {
       setChargement(false)
     }

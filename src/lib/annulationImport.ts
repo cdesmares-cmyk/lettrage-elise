@@ -1,4 +1,4 @@
-// Quand l'annulation d'un import est-elle sûre ? Aujourd'hui : presque jamais.
+// Quand l'annulation d'un import est-elle sûre ?
 //
 // ─── CE QUI S'EST PASSÉ LE 2026-12-07 ──────────────────────────────────────
 //
@@ -7,36 +7,68 @@
 // définitivement, TOUTES LES FACTURES ET TOUS LES LETTRAGES des clients
 // concernés — des années d'historique comptable, sans rapport avec l'import.
 //
-// Trois défauts se sont additionnés :
+// Trois défauts s'étaient additionnés :
 //
-//   1. L'ANNULATION N'EST PAS ATOMIQUE. C'est une suite de requêtes HTTP
+//   1. L'ANNULATION N'ÉTAIT PAS ATOMIQUE. Une suite de requêtes HTTP
 //      indépendantes, chacune validée immédiatement. Une erreur au milieu
-//      laisse les données à moitié détruites, et l'écran affiche « Erreur »
-//      comme si rien ne s'était passé. C'est ce défaut qui a transformé un
-//      bug en sinistre.
+//      laissait les données à moitié détruites, et l'écran affichait
+//      « Erreur » comme si rien ne s'était passé.
 //
-//   2. ELLE SUPPRIME AU-DELÀ DE L'IMPORT. Pour un import de clients, le code
-//      fait `DELETE FROM factures WHERE code_client IN (...)` : il ne défait
-//      pas ce que l'import a écrit, il efface tout ce qui appartient à ces
-//      clients. Et comme l'import est un UPSERT, il a tamponné son import_id
-//      sur tous les clients touchés, y compris ceux qui existaient déjà.
+//   2. ELLE SUPPRIMAIT AU-DELÀ DE L'IMPORT. Pour un import de clients, le
+//      code faisait `DELETE FROM factures WHERE code_client IN (...)` : il ne
+//      défaisait pas ce que l'import avait écrit, il effaçait tout ce qui
+//      appartenait à ces clients. Et comme l'import est un UPSERT, il avait
+//      tamponné son import_id sur tous les clients touchés, y compris ceux
+//      qui existaient déjà.
 //
-//   3. IL N'EXISTE AUCUNE TRACE DU « AVANT ». Même corrigée, l'annulation ne
-//      saurait que supprimer : elle ne peut pas remettre une valeur écrasée,
-//      puisque l'ancienne n'est stockée nulle part.
+//   3. IL N'EXISTAIT AUCUNE TRACE DU « AVANT ». Même corrigée, l'annulation
+//      n'aurait su que supprimer : elle ne pouvait pas remettre une valeur
+//      écrasée, puisque l'ancienne n'était stockée nulle part.
 //
-// ─── CE QUE FAIT CE FICHIER, ET CE QU'IL NE FAIT PAS ───────────────────────
+// ─── OÙ EN EST LA RÉPARATION ───────────────────────────────────────────────
 //
-// Il ne répare rien. Il DÉSARME : il refuse l'annulation partout où elle
-// détruirait au-delà de son périmètre, ou mentirait sur ce qu'elle a fait.
+// ÉTAPE A — LIVRÉE (migrations 197 et 198).
+//   L'annulation est devenue une fonction SQL unique, `annuler_import_atomique` :
+//   une seule transaction, bornée à ce que l'import a écrit, qui refuse en
+//   présence d'un lettrage verrouillé comptablement. Les défauts ① et ② sont
+//   corrigés pour tous les types.
 //
-// La vraie réparation est un chantier à part, décidé avec Clément :
-//   lot 1  l'annulation devient une fonction SQL atomique et bornée
-//   lot 2  une photo des lignes touchées est prise AVANT chaque import,
-//          et l'annulation restaure cette photo
-//   lot 3  l'écran annonce ce qui va être restauré, supprimé ou refusé
+//   Les trois imports qui n'ajoutent que des lignes neuves — relevé bancaire,
+//   factures, lettrage — sont donc rallumés. Ils n'écrasent rien : leur état
+//   d'avant est l'absence, et le marqueur import_id suffit à désigner ce
+//   qu'ils ont créé. Ils n'ont jamais eu besoin de photo.
 //
-// Ce fichier disparaîtra avec le lot 1.
+// ÉTAPE B — LIVRÉE (migration 199 + src/lib/photoImport.ts).
+//   Les six types d'import photographient désormais les lignes qu'ils
+//   s'apprêtent à écraser ou à supprimer, AVANT d'écrire. Les trois types qui
+//   écrasent deviennent donc annulables, et un import qui plante en route se
+//   défait tout seul.
+//
+//   LE REFUS A CHANGÉ DE NATURE. Il ne porte plus sur le TYPE d'import mais
+//   sur l'IMPORT lui-même : a-t-il tourné avec la photocopieuse ? Les imports
+//   antérieurs à ce chantier répondent non et restent refusés — sans photo,
+//   les annuler reviendrait à supprimer ce qu'ils ont modifié, c'est-à-dire à
+//   rejouer le 7 décembre.
+//
+//   Ce contrôle-là ne peut pas vivre ici : ce fichier ne connaît que le type,
+//   pas l'état de l'import. Il est posé en SQL, dans apercu_annulation_import
+//   (migration 199), qui refuse quand `imports.photo_prise` vaut false. Le
+//   front se contente de l'afficher.
+//
+//   CORRECTION DU 2026-12-09 : `xlsx_factures` était classé « ajout pur ». Il
+//   écrit en réalité `reste_du` sur les factures en doublon dont le fichier
+//   fournit un solde. Il écrase donc, et il est soumis au même verrou.
+//
+// ÉTAPE C — À VENIR.
+//   L'import de groupements modifie des fiches clients sans écrire la moindre
+//   ligne dans `imports`. Il est invisible dans l'écran d'historique, donc
+//   hors de portée de l'annulation. Il doit d'abord y entrer.
+//
+// ─── CE QUE FAIT CE FICHIER ────────────────────────────────────────────────
+//
+// Il décide, type par type, si l'annulation est sûre EN L'ÉTAT DU CODE. Il
+// n'exécute rien : la suppression se passe entièrement en SQL. Son rôle est
+// de dire non quand la réparation n'est pas encore là, et de dire pourquoi.
 
 export type TypeImport =
   | 'csv_bancaire'
@@ -46,147 +78,57 @@ export type TypeImport =
   | 'import_contacts'
   | 'maj_statut_facture'
 
-/**
- * Au-delà de ce nombre de lignes, l'annulation se casse en deux.
- *
- * PostgREST tronque à 1000 lignes toute lecture sans bornes. Le code
- * d'annulation lit les clés des lignes à défaire, puis supprime d'abord les
- * lettrages, ensuite les factures. Au-delà de 1000, il ne récupère que les
- * mille premières clés : il supprime leurs lettrages, puis tente de supprimer
- * TOUTES les factures de l'import — y compris celles dont les lettrages sont
- * encore là. La clé étrangère refuse, la requête échoue, et l'on reste avec
- * mille factures délettrées pour rien.
- *
- * En dessous de ce seuil, et pour les types dont le périmètre est correct, le
- * code actuel fait ce qu'il annonce.
- */
-const SEUIL_TRONCATURE = 1000
-
 export type VerdictAnnulation =
   | { autorise: true }
   | { autorise: false; titre: string; detail: string }
 
 /**
- * INTERRUPTEUR GÉNÉRAL — toute annulation d'import est refusée.
- *
- * Décidé par Clément le 2026-12-07, après le sinistre du même jour et un
- * inventaire de ce qui restait possible une fois les cas les plus graves
- * écartés. Trois trous subsistaient, et deux touchent la comptabilité :
- *
- *   - L'annulation supprime TOUS LES LETTRAGES faits à la main depuis
- *     l'import, sans le dire. Annuler un import de factures de janvier, c'est
- *     perdre trois semaines de lettrage.
- *
- *   - ELLE IGNORE LE VERROUILLAGE COMPTABLE. `export_id` n'est vérifié nulle
- *     part : on peut supprimer des écritures déjà verrouillées et parties
- *     chez l'expert-comptable. Le fichier qu'il détient décrirait alors des
- *     écritures qui n'existent plus. C'est la contradiction directe de ce que
- *     le verrouillage est censé garantir.
- *
- *   - Elle reste en plusieurs requêtes successives : une erreur inattendue
- *     laisse un état à moitié détruit.
- *
- * Tant que les lots 1 et 2 ne sont pas livrés, le bouton ne doit rien pouvoir
- * déclencher. Les verdicts par type, plus bas, restent en place : ils
- * documentent ce qu'il faudra avoir réparé, et redeviennent actifs dès que
- * cette constante repasse à `false`.
- *
- * NE PAS RALLUMER sans, au minimum : une annulation atomique côté SQL, le
- * refus en présence d'un lettrage verrouillé, et la photo du « avant ».
- */
-const ANNULATION_SUSPENDUE = true
-
-const REFUS_GENERAL: VerdictAnnulation = {
-  autorise: false,
-  titre: 'Annulation d\'import temporairement désactivée',
-  detail:
-    'Le 7 décembre, une annulation a supprimé définitivement des factures et des lettrages '
-    + 'sans rapport avec l\'import concerné. Le mécanisme est en cours de refonte : il saura '
-    + 'bientôt restaurer l\'état d\'avant au lieu de supprimer. '
-    + 'En attendant, pour repartir de zéro lors d\'une mise en service, utilisez la '
-    + 'Réinitialisation complète. Pour revenir sur un import précis, passez par une '
-    + 'restauration de sauvegarde.',
-}
-
-/**
  * L'annulation de cet import est-elle sûre en l'état du code ?
  *
- * Le refus n'est pas une précaution de principe : chaque cas correspond à une
- * destruction démontrée ou à un mensonge de l'écran.
+ * Le refus n'est jamais une précaution de principe : chaque cas correspond à
+ * une destruction que le code ne sait pas encore éviter.
+ *
+ * Le paramètre `nbLignes` n'est plus utilisé. Il l'était pour refuser au-delà
+ * de 1 000 lignes, parce que l'ancienne annulation lisait ses clés via
+ * PostgREST, qui tronque silencieusement à ce seuil. La fonction SQL ne lit
+ * plus de clés depuis le navigateur : le volume n'est plus un facteur. La
+ * signature est conservée pour ne pas toucher les appelants.
  */
 export function verdictAnnulation(
   type: string,
-  nbLignes: number | null | undefined,
+  _nbLignes?: number | null,
 ): VerdictAnnulation {
-  // L'interrupteur général passe avant tout le reste.
-  if (ANNULATION_SUSPENDUE) return REFUS_GENERAL
-
-  const n = nbLignes ?? 0
-
   switch (type as TypeImport) {
-    // ── Périmètre faux : la suppression déborde sur des données sans rapport ──
-    case 'import_clients':
-      return {
-        autorise: false,
-        titre: 'Annulation désactivée — elle supprimerait vos factures',
-        detail:
-          'Pour un import de clients, l\'annulation ne défait pas l\'import : elle supprime '
-          + 'TOUTES les factures et TOUS les lettrages des clients concernés, quelle que soit '
-          + 'leur origine. Et comme l\'import met à jour les clients existants, le périmètre '
-          + 'couvre aussi ceux qui étaient déjà en base. C\'est ce qui est arrivé le 7 décembre.',
-      }
-
-    case 'import_contacts':
-      return {
-        autorise: false,
-        titre: 'Annulation désactivée — elle supprimerait des contacts antérieurs',
-        detail:
-          'L\'import met à jour les contacts existants et les marque comme siens. '
-          + 'L\'annulation les supprimerait tous, y compris ceux qui existaient avant et que '
-          + 'l\'import s\'est contenté de corriger.',
-      }
-
-    // ── L'écran mentirait : rien n'est défait, mais il annonce un succès ──
-    case 'maj_statut_facture':
-      return {
-        autorise: false,
-        titre: 'Annulation sans effet sur ce type d\'import',
-        detail:
-          'Cet import modifie le statut de factures existantes. L\'annulation ne sait pas '
-          + 'restaurer les statuts d\'avant : elle effacerait seulement la ligne d\'historique, '
-          + 'en affichant « Import annulé » alors que rien n\'aurait changé. '
-          + 'Pour revenir en arrière, ré-importez les statuts corrects.',
-      }
-
-    // ── Périmètre correct, mais l'exécution se brise au-delà du seuil ──
+    // ── Les six types sont pris en charge ──────────────────────────────────
+    //
+    // Chacun est défait par la même fonction SQL, dans une seule transaction,
+    // bornée à ce que l'import a écrit :
+    //
+    //   ce qu'il a CRÉÉ    -> supprimé, en suivant son import_id
+    //   ce qu'il a ÉCRASÉ  -> remis dans l'état d'avant, depuis la photo
+    //   ce qu'il a SUPPRIMÉ -> recréé depuis la photo
+    //
+    // Ce qui reste refusé ne l'est plus par type mais par import : la photo
+    // manque, un lettrage du périmètre est verrouillé comptablement, ou
+    // l'import est trop ancien pour que sa photo ait survécu à la purge.
+    // Ces trois refus sont posés en SQL — voir l'en-tête de ce fichier.
     case 'csv_bancaire':
     case 'xlsx_factures':
-      if (n > SEUIL_TRONCATURE) {
-        return {
-          autorise: false,
-          titre: `Annulation désactivée au-delà de ${SEUIL_TRONCATURE} lignes`,
-          detail:
-            `Cet import compte ${n.toLocaleString('fr-FR')} lignes. L'annulation se déroule en `
-            + 'plusieurs étapes non réversibles et se brise à mi-parcours sur ce volume, '
-            + 'laissant des lettrages supprimés et les données correspondantes en place. '
-            + 'Pour remettre à zéro une mise en service, utilisez la Réinitialisation complète.',
-        }
-      }
-      return { autorise: true }
-
-    // ── Une seule instruction, bornée par import_id : rien à craindre ──
     case 'import_lettrage':
+    case 'import_clients':
+    case 'import_contacts':
+    case 'maj_statut_facture':
       return { autorise: true }
 
-    // Un type inconnu ne tombe dans aucune branche du code d'annulation :
-    // il effacerait la ligne d'historique sans rien défaire.
+    // Un type inconnu n'a pas de branche dans la fonction SQL : elle ne
+    // supprimerait rien et marquerait pourtant l'import comme annulé.
     default:
       return {
         autorise: false,
         titre: 'Type d\'import non pris en charge par l\'annulation',
         detail:
-          'Ce type n\'est traité par aucune branche du code d\'annulation. L\'opération '
-          + 'effacerait la ligne d\'historique sans défaire quoi que ce soit.',
+          'Ce type n\'est traité par aucune branche de l\'annulation. L\'opération '
+          + 'marquerait l\'import comme annulé sans rien défaire.',
       }
   }
 }
