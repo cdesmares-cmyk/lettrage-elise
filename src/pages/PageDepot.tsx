@@ -6,6 +6,7 @@ import { EtapeUpload } from '../components/depot/EtapeUpload'
 import { EtapeMapping } from '../components/depot/EtapeMapping'
 import { EtapeValidation } from '../components/depot/EtapeValidation'
 import { HistoriqueImports } from '../components/depot/HistoriqueImports'
+import { IcCheck, IcClock } from '../components/Icones'
 import { useImportBancaire } from '../hooks/useImportBancaire'
 import { useImportFactures } from '../hooks/useImportFactures'
 import { useImportLettrage } from '../hooks/useImportLettrage'
@@ -162,7 +163,7 @@ export function PageDepot({ hideEnTete = false }: { hideEnTete?: boolean } = {})
                     etat === 'actif' ? 'bg-ockham-teal text-white ring-4 ring-ockham-teal/20' :
                     'bg-gray-200 text-gray-400'
                   }`}>
-                    {etat === 'fait' ? '✓' : n}
+                    {etat === 'fait' ? <IcCheck size={13} /> : n}
                   </div>
                   <span className={`text-xs font-medium whitespace-nowrap ${
                     etat === 'actif' ? 'text-ockham-teal' : etat === 'fait' ? 'text-emerald-600' : 'text-gray-400'
@@ -183,7 +184,7 @@ export function PageDepot({ hideEnTete = false }: { hideEnTete?: boolean } = {})
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm">
         <div className="border-b border-gray-100 px-6 py-4">
           <h2 className="text-sm font-semibold text-gray-800">
-            {etape === 'succes' ? '✅ Import réussi' : TITRES[etape]}
+            {etape === 'succes' ? 'Import réussi' : TITRES[etape]}
           </h2>
         </div>
         <div className="p-6">
@@ -226,7 +227,12 @@ export function PageDepot({ hideEnTete = false }: { hideEnTete?: boolean } = {})
           )}
           {etape === 'succes' && validation && (
             <div className="text-center py-8">
-              <div className="text-4xl mb-4">✅</div>
+              {/* Pastille SVG plutôt que l'émoji ✅ : il se rendait différemment
+                  selon le système, et une app de comptabilité n'a pas à emprunter
+                  son vocabulaire visuel à une messagerie. */}
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <IcCheck size={24} />
+              </div>
               <h3 className="text-lg font-bold text-gray-900 mb-1">Import terminé</h3>
               <p className="text-gray-500 text-sm mb-6">
                 {validation.nom_fichier} · {typeFichier === 'import_clients' || typeFichier === 'import_contacts'
@@ -257,7 +263,7 @@ export function PageDepot({ hideEnTete = false }: { hideEnTete?: boolean } = {})
                   href="/lettrage"
                   className="px-4 py-2 text-sm font-semibold bg-ockham-teal hover:bg-ockham-teal-dark text-white rounded-lg transition-colors"
                 >
-                  → Aller au Lettrage
+                  Aller au Lettrage
                 </a>
               </div>
             </div>
@@ -268,7 +274,7 @@ export function PageDepot({ hideEnTete = false }: { hideEnTete?: boolean } = {})
       {/* Historique */}
       <div className="mt-6 bg-white border border-gray-200 rounded-xl shadow-sm">
         <div className="border-b border-gray-100 px-6 py-4">
-          <h2 className="text-sm font-semibold text-gray-800">🕐 Imports récents</h2>
+          <h2 className="text-sm font-semibold text-gray-800 flex items-center gap-2"><IcClock size={14} /> Imports récents</h2>
         </div>
         <div className="p-4">
           <HistoriqueImports rafraichir={compteurRafraichissement} />

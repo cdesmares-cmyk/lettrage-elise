@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { CHAMPS_BANCAIRES, CHAMPS_FACTURES, CHAMPS_LETTRAGES, CHAMPS_CLIENTS, CHAMPS_CONTACTS, CHAMPS_STATUT_FACTURE } from '../../lib/champsImport'
 import { parseDate } from '../../lib/parseursImport'
-import { IcUpload } from '../Icones'
+import { IcUpload, IcWarning, IcInfo, IcDownload } from '../Icones'
 import type { LigneMapping, ResultatValidation, TypeFichier } from '../../types/import'
 
 interface Props {
@@ -163,7 +163,7 @@ export function EtapeValidation({
       {/* Bannière commerciaux non reconnus (import_clients) */}
       {(resultat.commerciaux_non_reconnus?.length ?? 0) > 0 && (
         <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3 text-sm text-amber-800">
-          <span className="flex-shrink-0">⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <div>
             <strong>
               {resultat.commerciaux_non_reconnus!.length} valeur
@@ -189,7 +189,7 @@ export function EtapeValidation({
       {/* Bannière rôles non reconnus (import_contacts) */}
       {(resultat.roles_non_reconnus?.length ?? 0) > 0 && (
         <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3 text-sm text-amber-800">
-          <span className="flex-shrink-0">⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <div>
             <strong>
               {resultat.roles_non_reconnus!.length} valeur
@@ -217,7 +217,7 @@ export function EtapeValidation({
       {/* Bannière sur-paiement (import_lettrage uniquement) */}
       {estLettrage && (resultat.nb_avertissements ?? 0) > 0 && (
         <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3 text-sm text-amber-800">
-          <span className="flex-shrink-0">⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>
             <strong>{resultat.nb_avertissements} facture{(resultat.nb_avertissements ?? 0) > 1 ? 's' : ''} déjà soldée{(resultat.nb_avertissements ?? 0) > 1 ? 's' : ''}</strong> figurent dans ce fichier.
             {' '}Si vous confirmez, ces factures passeront en statut <strong>trop perçu (sur-lettré)</strong>.
@@ -240,7 +240,7 @@ export function EtapeValidation({
                   onClick={() => telechargerRapportIncidents(resultat)}
                   className="flex-shrink-0 flex items-center gap-1.5 text-[11px] font-semibold text-red-700 bg-red-100 hover:bg-red-200 border border-red-300 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap"
                 >
-                  ⬇ Rapport d'incidents
+                  <IcDownload size={12} className="inline-block mr-1 -mt-px" />Rapport d'incidents
                 </button>
               )}
             </div>
@@ -260,7 +260,7 @@ export function EtapeValidation({
       {/* Bannière noms différents (import factures — informatif, non bloquant) */}
       {typeFichier === 'xlsx_factures' && (resultat.noms_differents?.length ?? 0) > 0 && (
         <div className="flex gap-3 bg-ockham-teal-muted border border-ockham-teal/40 rounded-lg px-4 py-3 mb-3 text-sm text-ockham-teal-dark">
-          <span className="flex-shrink-0">ℹ️</span>
+          <IcInfo size={15} className="flex-shrink-0 mt-0.5" />
           <div>
             <strong>{resultat.noms_differents!.length} client{resultat.noms_differents!.length > 1 ? 's' : ''} avec un nom différent</strong> entre le fichier et la base.
             {' '}Le nom en base est conservé — modifiable depuis Compte Client.
@@ -280,7 +280,7 @@ export function EtapeValidation({
 
       {!estClients && !estContacts && resultat.nb_nouvelles === 0 && (resultat.nb_mises_a_jour ?? 0) === 0 && (
         <div className="flex gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 text-sm text-amber-700">
-          <span>⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>
             {(resultat.nb_invalides ?? 0) > 0
               ? 'Aucune ligne importable — toutes les lignes valides ont été ignorées (voir les erreurs ci-dessus).'
@@ -291,7 +291,7 @@ export function EtapeValidation({
       )}
       {(estClients || estContacts) && resultat.nb_total === 0 && (
         <div className="flex gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 text-sm text-amber-700">
-          <span>⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>Aucune ligne valide détectée dans le fichier.</span>
         </div>
       )}
@@ -324,7 +324,15 @@ export function EtapeValidation({
               }>
                 <td className="px-4 py-2">
                   {ligne.statut === 'doublon' ? (
-                    <span className="bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">Doublon fichier</span>
+                    // Le même statut ne veut pas dire la même chose selon l'import.
+                    // Pour un relevé bancaire, « doublon » est une ligne déjà
+                    // présente, qui sera ignorée. Pour les clients et les
+                    // contacts, c'est une fiche existante qui va être MISE À JOUR
+                    // — l'import est un upsert. Afficher « Doublon fichier »
+                    // contredisait le compteur « À mettre à jour » juste au-dessus.
+                    <span className="bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                      {estClients || estContacts ? 'Mise à jour' : 'Doublon fichier'}
+                    </span>
                   ) : ligne.statut === 'modification' ? (
                     <span className="bg-blue-100 text-blue-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">Modification</span>
                   ) : ligne.statut === 'sur_paiement' ? (
@@ -362,7 +370,7 @@ export function EtapeValidation({
               onClick={e => { e.stopPropagation(); telechargerDoublons(resultat.lignes_doublons!, resultat.nom_fichier) }}
               className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap"
             >
-              ⬇ Télécharger (.csv)
+              <IcDownload size={12} className="inline-block mr-1 -mt-px" />Télécharger (.csv)
             </button>
           </div>
           {doublonsOuverts && (
@@ -405,11 +413,15 @@ export function EtapeValidation({
           disabled={chargement}
           className="text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-40 px-4 py-2 rounded-lg border border-gray-200 transition-colors"
         >
-          ← Retour
+          Retour
         </button>
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">
-            {estClients || estContacts
+            {/* « contacts » était affiché pour les deux : un import de comptes
+                clients annonçait « 2 contacts seront traités ». */}
+            {estClients
+              ? `${resultat.nb_total.toLocaleString('fr-FR')} client${resultat.nb_total > 1 ? 's' : ''} seront traités`
+              : estContacts
               ? `${resultat.nb_total.toLocaleString('fr-FR')} contact${resultat.nb_total > 1 ? 's' : ''} seront traités`
               : (resultat.nb_mises_a_jour ?? 0) > 0
               ? [

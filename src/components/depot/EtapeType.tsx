@@ -1,7 +1,7 @@
 // Étape 1 : sélection du type de fichier à importer
 import type { ReactNode } from 'react'
 import type { TypeFichier } from '../../types/import'
-import { IcBuilding, IcFileText, IcLink, IcUser, IcContacts, IcKey, IcDepreciee } from '../Icones'
+import { IcBuilding, IcFileText, IcLink, IcUser, IcContacts, IcKey, IcDepreciee, IcCheck } from '../Icones'
 
 interface Props {
   valeur: TypeFichier | null
@@ -87,7 +87,7 @@ export function EtapeType({ valeur, onChange, onSuivant }: Props) {
           >
             {valeur === opt.type && (
               <span className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-ockham-teal text-white text-[10px] font-bold">
-                ✓
+                <IcCheck size={11} />
               </span>
             )}
             <div className="mb-3 text-gray-500">{opt.icone}</div>
@@ -121,7 +121,7 @@ export function EtapeType({ valeur, onChange, onSuivant }: Props) {
           disabled={!valeur}
           className="bg-ockham-teal hover:bg-ockham-teal-dark disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
         >
-          Continuer →
+          Continuer
         </button>
       </div>
     </div>

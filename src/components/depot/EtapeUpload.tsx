@@ -1,6 +1,6 @@
 // Étape 2 : dépôt du fichier par glisser-déposer ou sélection
 import { useRef, useState } from 'react'
-import { IcDownload } from '../Icones'
+import { IcDownload, IcFileText } from '../Icones'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import type { TypeFichier } from '../../types/import'
@@ -216,7 +216,7 @@ export function EtapeUpload({ typeFichier, onFichierSelectionne, onRetour, charg
           </>
         ) : (
           <>
-            <div className="text-3xl mb-3">📄</div>
+            <div className="mb-3 flex justify-center text-gray-300"><IcFileText size={30} /></div>
             <p className="font-semibold text-gray-800 text-sm mb-1">
               Glissez votre fichier {config.label} ici
             </p>
@@ -236,7 +236,7 @@ export function EtapeUpload({ typeFichier, onFichierSelectionne, onRetour, charg
           disabled={chargement}
           className="text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-40 px-4 py-2 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors"
         >
-          ← Retour
+          Retour
         </button>
         <button
           onClick={() => telechargerModele(typeFichier)}

@@ -4,15 +4,14 @@ import { useRole } from '../../contexts/RoleContext'
 import { supabase } from '../../lib/supabase'
 import { ModalGestionRessources } from './ModalGestionRessources'
 import { ModalChampsPersonnalises } from './ModalChampsPersonnalises'
-import { ModalHistoriqueImport } from './ModalHistoriqueImport'
 import { ModalCorrectionLettrage } from './ModalCorrectionLettrage'
 import { ModalReinitialisation } from './ModalReinitialisation'
 import { ModalAlertesParametres } from './ModalAlertesParametres'
 import { ModalIntegrations } from './ModalIntegrations'
 import { ModalMonEntreprise } from './ModalMonEntreprise'
-import { IcUsers, IcSliders, IcClock, IcEdit, IcBell, IcTrash, IcLogOut, IcLink, IcBuilding } from '../Icones'
+import { IcUsers, IcSliders, IcEdit, IcBell, IcTrash, IcLogOut, IcLink, IcBuilding } from '../Icones'
 
-type ModalId = 'ressources' | 'champs' | 'imports' | 'lettrages' | 'alertes' | 'integrations' | 'reset' | 'entreprise'
+type ModalId = 'ressources' | 'champs' | 'lettrages' | 'alertes' | 'integrations' | 'reset' | 'entreprise'
 
 function getInitiales(email?: string | null): string {
   if (!email) return '?'
@@ -104,9 +103,11 @@ export function MenuAdmin() {
             {!isExterne && peutModifier && (
               <Item label="Champs personnalisés" icon={<IcSliders size={14} />} onClick={() => ouvrir('champs')} />
             )}
-            {!isExterne && peutModifier && (
-              <Item label="Historique d'import" icon={<IcClock size={14} />} onClick={() => ouvrir('imports')} />
-            )}
+            {/* « Historique d'import » a quitté ce menu le 2026-12-09. Il vivait
+                ici, dans une modale, alors que les imports se lancent depuis
+                Import / Export : pour défaire un import qu'on venait de faire,
+                il fallait changer d'écran. L'historique et son annulation sont
+                désormais sur la page Import / Export, sous le formulaire. */}
             {!isExterne && peutModifier && (
               <Item label="Correction lettrage" icon={<IcEdit size={14} />} onClick={() => ouvrir('lettrages')} />
             )}
@@ -161,7 +162,6 @@ export function MenuAdmin() {
       {/* Modals */}
       {modal === 'ressources'   && <ModalGestionRessources   onClose={() => setModal(null)} />}
       {modal === 'champs'       && <ModalChampsPersonnalises onClose={() => setModal(null)} />}
-      {modal === 'imports'      && <ModalHistoriqueImport    onClose={() => setModal(null)} />}
       {modal === 'lettrages'    && <ModalCorrectionLettrage  onClose={() => setModal(null)} />}
       {modal === 'alertes'      && <ModalAlertesParametres   onClose={() => setModal(null)} />}
       {modal === 'integrations' && <ModalIntegrations        onClose={() => setModal(null)} />}

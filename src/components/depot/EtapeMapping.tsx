@@ -1,6 +1,7 @@
 // Étape 3 : correspondance des colonnes fichier → champs base de données
 import { CHAMPS_BANCAIRES, CHAMPS_FACTURES, CHAMPS_LETTRAGES, CHAMPS_CLIENTS, CHAMPS_CONTACTS, CHAMPS_STATUT_FACTURE } from '../../lib/champsImport'
 import type { LigneMapping, TypeFichier } from '../../types/import'
+import { IcWarning, IcCheck, IcFlash } from '../Icones'
 
 interface Props {
   typeFichier: TypeFichier
@@ -50,7 +51,7 @@ export function EtapeMapping({
       {/* Avertissement pivot manquant */}
       {!pivotMappe && (
         <div className="flex gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 mb-4 text-sm text-red-700">
-          <span>⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>La colonne <strong>{champPivot?.label}</strong> (clé pivot) doit être mappée pour continuer.</span>
         </div>
       )}
@@ -58,7 +59,7 @@ export function EtapeMapping({
       {/* Avertissement doublon de cible */}
       {ciblesEnDoublon.length > 0 && (
         <div className="flex gap-2 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 mb-4 text-sm text-red-700">
-          <span>⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>
             Plusieurs colonnes visent le même champ :{' '}
             <strong>{ciblesEnDoublon.map(cle => champs.find(c => c.cle === cle)?.label ?? cle).join(', ')}</strong>.
@@ -70,7 +71,7 @@ export function EtapeMapping({
       {/* Avertissement champs requis */}
       {champsRequisNonMappes.length > 0 && pivotMappe && (
         <div className="flex gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 mb-4 text-sm text-amber-700">
-          <span>⚠️</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>
             Champs recommandés non mappés :{' '}
             {champsRequisNonMappes.map(c => c.label).join(', ')}.
@@ -137,11 +138,11 @@ export function EtapeMapping({
                       </span>
                     ) : m.auto ? (
                       <span className="bg-emerald-100 text-emerald-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                        ✓ Auto
+                        <IcCheck size={10} className="inline-block mr-0.5 -mt-px" />Auto
                       </span>
                     ) : (
                       <span className="bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                        ⚡ Manuel
+                        <IcFlash size={10} className="inline-block mr-0.5 -mt-px" />Manuel
                       </span>
                     )}
                     {champInfo?.est_pivot && (
@@ -163,7 +164,7 @@ export function EtapeMapping({
           disabled={chargement}
           className="text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-40 px-4 py-2 rounded-lg border border-gray-200 transition-colors"
         >
-          ← Retour
+          Retour
         </button>
         <button
           onClick={onSuivant}
@@ -173,7 +174,7 @@ export function EtapeMapping({
           {chargement ? (
             <><span className="animate-spin">⏳</span> Vérification en cours…</>
           ) : (
-            'Prévisualiser l\'import →'
+            'Prévisualiser l\'import'
           )}
         </button>
       </div>

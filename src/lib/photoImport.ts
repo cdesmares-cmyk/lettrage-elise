@@ -115,11 +115,26 @@ export async function cloturerImport(importId: string): Promise<void> {
   //
   // Une photo partielle vaut une absence de photo : c'est pourquoi un import
   // interrompu ne la pose pas, même s'il a archivé quelque chose.
-  await supabase
+  // L'ÉCHEC DE CETTE MISE À JOUR NE PEUT PAS ÊTRE SILENCIEUX.
+  //
+  // Si elle rate, l'import reste à photo_prise = false. Il devient alors non
+  // annulable — le verrou d'antériorité le refuse — alors que sa photo est
+  // bien là. L'opérateur ne verrait qu'un import réussi, et découvrirait le
+  // problème le jour où il voudrait le défaire, c'est-à-dire au pire moment.
+  const { error: errCloture } = await supabase
     .from('imports')
     .update({ statut: 'termine', photo_prise: true } as never)
     .eq('id', importId)
 
+  if (errCloture) {
+    throw new Error(
+      `L'import a bien écrit ses données, mais sa clôture a échoué : ${errCloture.message}. `
+      + 'Il n\'est pas annulable en l\'état. Signalez-le avant de poursuivre.'
+    )
+  }
+
+  // La purge, elle, n'est pas critique : quelques photos de trop ne cassent
+  // rien. On ne fait pas échouer un import réussi pour ça.
   const { error } = await supabase.rpc('purge_imports_archive' as never, {} as never)
   if (error) console.warn('Purge des photos d\'import ignorée :', error.message)
 }
@@ -171,10 +186,20 @@ export async function executerSousFilet<T>(
   importId: string,
   ecritures: () => Promise<T>,
 ): Promise<T> {
+  let resultat: T
+
+  // SEULES LES ÉCRITURES SONT SOUS FILET, PAS LA CLÔTURE.
+  //
+  // La séparation n'est pas cosmétique. Si la clôture était dans ce try, son
+  // échec déclencherait le rollback d'un import qui a parfaitement réussi :
+  // on détruirait un travail valide à cause d'une mise à jour de statut.
+  //
+  // Les deux pannes n'appellent pas la même réponse. Une écriture qui rate
+  // laisse les données à moitié faites — il faut défaire. Une clôture qui
+  // rate laisse les données complètes et justes — il faut le signaler, pas
+  // y toucher.
   try {
-    const resultat = await ecritures()
-    await cloturerImport(importId)
-    return resultat
+    resultat = await ecritures()
   } catch (err) {
     const rollbackOk = await echouerImport(importId)
     const cause = err instanceof Error ? err.message : 'Erreur inconnue'
@@ -185,4 +210,7 @@ export async function executerSousFilet<T>(
           + 'Ouvrez Admin › Historique d\'import pour l\'annuler à la main.',
     )
   }
+
+  await cloturerImport(importId)
+  return resultat
 }
