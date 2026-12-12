@@ -9,9 +9,10 @@ import { ModalReinitialisation } from './ModalReinitialisation'
 import { ModalAlertesParametres } from './ModalAlertesParametres'
 import { ModalIntegrations } from './ModalIntegrations'
 import { ModalMonEntreprise } from './ModalMonEntreprise'
-import { IcUsers, IcSliders, IcEdit, IcBell, IcTrash, IcLogOut, IcLink, IcBuilding } from '../Icones'
+import { ModalJournal } from './ModalJournal'
+import { IcUsers, IcSliders, IcEdit, IcBell, IcTrash, IcLogOut, IcLink, IcBuilding, IcClock } from '../Icones'
 
-type ModalId = 'ressources' | 'champs' | 'lettrages' | 'alertes' | 'integrations' | 'reset' | 'entreprise'
+type ModalId = 'ressources' | 'champs' | 'lettrages' | 'alertes' | 'integrations' | 'reset' | 'entreprise' | 'journal'
 
 function getInitiales(email?: string | null): string {
   if (!email) return '?'
@@ -117,6 +118,13 @@ export function MenuAdmin() {
             {!isExterne && (
               <Item label="Mon entreprise" icon={<IcBuilding size={14} />} onClick={() => ouvrir('entreprise')} />
             )}
+            {/* Réservé aux admins : une ligne qui dit « Marie a débloqué le
+                compte Dupont » n'a pas à être lue par toute l'équipe. La policy
+                de la migration 206 le garantit en base ; ceci ne fait que
+                cacher une entrée inutile aux autres rôles. */}
+            {!isExterne && isAdmin && (
+              <Item label="Journal des actions" icon={<IcClock size={14} />} onClick={() => ouvrir('journal')} />
+            )}
             {!isExterne && peutModifier && (
               <Item label="Intégrations" icon={<IcLink size={14} />} onClick={() => ouvrir('integrations')} separator />
             )}
@@ -179,6 +187,7 @@ export function MenuAdmin() {
       {modal === 'alertes'      && <ModalAlertesParametres   onClose={() => setModal(null)} />}
       {modal === 'integrations' && <ModalIntegrations        onClose={() => setModal(null)} />}
       {modal === 'reset'        && <ModalReinitialisation    onClose={() => setModal(null)} />}
+      {modal === 'journal'      && <ModalJournal            onClose={() => setModal(null)} />}
       {modal === 'entreprise'   && <ModalMonEntreprise       onClose={() => setModal(null)} />}
     </>
   )
