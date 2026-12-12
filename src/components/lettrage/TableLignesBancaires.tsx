@@ -38,6 +38,9 @@ function DotStatut({ statut }: { statut: StatutLettrage }) {
   if (statut === 'partiel')         return <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_0_3px_rgba(245,158,11,0.2)]" />
   if (statut === 'non_lettre')      return <span className="inline-block w-2 h-2 rounded-full bg-red-500 shadow-[0_0_0_3px_rgba(239,68,68,0.2)]" />
   if (statut === 'en_attente_411')  return <span className="inline-block w-2 h-2 rounded-full bg-orange-400 shadow-[0_0_0_3px_rgba(251,146,60,0.2)]" />
+  // Sur-affectée : plus distribué que reçu. Un carré plutôt qu'un rond, pour
+  // qu'on la repère sans lire la couleur — le rouge sert déjà à « non lettré ».
+  if (statut === 'sur_affecte')     return <span className="inline-block w-2 h-2 rotate-45 bg-red-700 shadow-[0_0_0_3px_rgba(185,28,28,0.25)]" />
   return <span className="inline-block w-2 h-2 rounded-full bg-gray-300" />
 }
 
@@ -152,8 +155,17 @@ export function TableLignesBancaires({
                       {ligne.credit !== null ? fmt(ligne.credit) : '—'}
                     </td>
                     <td className="px-3 py-3 text-right text-sm font-semibold font-mono whitespace-nowrap">
+                      {/* L'ORDRE DE CES TESTS EST LE CORRECTIF.
+                          Avant, « restant <= 0.005 » attrapait aussi les
+                          restants NÉGATIFS : une ligne à laquelle on avait
+                          affecté 500 € de trop affichait « 0,00 » en vert.
+                          Le cas négatif passe donc en premier, et en rouge. */}
                       {isDebit ? (
                         <span className="text-gray-300">—</span>
+                      ) : ligne.restant < -0.005 ? (
+                        <span className="text-red-600" title="Montant affecté supérieur au crédit reçu">
+                          {fmt(ligne.restant)}
+                        </span>
                       ) : ligne.restant <= 0.005 ? (
                         <span className="text-emerald-600">0,00</span>
                       ) : (

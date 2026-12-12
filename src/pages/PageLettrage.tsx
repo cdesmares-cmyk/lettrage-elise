@@ -342,6 +342,7 @@ export function PageLettrage() {
             onDateFin={liste.setDateFin}
             onHistorique={historique.toggle}
             nbComptes={lignes411Client.length + liste.lignes.filter(l => l.en_attente_411).length}
+            nbSurAffectees={liste.nbSurAffectees}
             nbDetections={detection.detections.size}
             onLettrageAuto={() => setLettrageAutoOuvert(true)}
           />

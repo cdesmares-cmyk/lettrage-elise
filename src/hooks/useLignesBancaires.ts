@@ -13,9 +13,9 @@ interface RowLigne {
   en_attente_411: boolean; est_virement_471: boolean
 }
 
-interface KpisRow { nb_lignes_global: number; nb_non_lettres: number; nb_en_attente_411: number; montant_restant: number }
+interface KpisRow { nb_lignes_global: number; nb_non_lettres: number; nb_en_attente_411: number; montant_restant: number; nb_sur_affectees: number }
 
-export type FiltreStatut = 'toutes' | 'a_lettrer' | 'partiel' | 'lettre' | 'compte' | 'autres_virements'
+export type FiltreStatut = 'toutes' | 'a_lettrer' | 'partiel' | 'lettre' | 'compte' | 'autres_virements' | 'sur_affecte'
 
 export const PAGE_SIZE = 50
 
@@ -23,6 +23,10 @@ export function useLignesBancaires() {
   const [lignes, setLignes] = useState<LigneBancaireAvecStatut[]>([])
   const [nbNonLettres, setNbNonLettres] = useState(0)
   const [montantRestant, setMontantRestant] = useState(0)
+  // Lignes auxquelles on a affecte PLUS que le credit recu. Avant la migration
+  // 201 elles se confondaient avec les partielles et revenaient dans la liste
+  // de travail, en affichant un restant de « 0,00 » en vert.
+  const [nbSurAffectees, setNbSurAffectees] = useState(0)
   const [totalLignes, setTotalLignes] = useState(0)
   const [nbLignesGlobal, setNbLignesGlobal] = useState(0)
   const [nbEnAttente411, setNbEnAttente471] = useState(0)
@@ -67,6 +71,7 @@ export function useLignesBancaires() {
       else if (filtre === 'a_lettrer') q = q.or('statut_lettrage.eq.non_lettre,statut_lettrage.eq.partiel')
       else if (filtre === 'compte') q = q.eq('statut_lettrage', 'en_attente_411')
       else if (filtre === 'autres_virements') q = q.eq('est_virement_471', true)
+      else if (filtre === 'sur_affecte') q = q.eq('statut_lettrage', 'sur_affecte')
       else q = q.eq('statut_lettrage', filtre)
       if (dateDebut) q = q.gte('date_operation', dateDebut)
       if (dateFin)   q = q.lte('date_operation', dateFin)
@@ -87,6 +92,7 @@ export function useLignesBancaires() {
       else if (filtre === 'a_lettrer') qCount = qCount.or('statut_lettrage.eq.non_lettre,statut_lettrage.eq.partiel')
       else if (filtre === 'compte') qCount = qCount.eq('statut_lettrage', 'en_attente_411')
       else if (filtre === 'autres_virements') qCount = qCount.eq('est_virement_471', true)
+      else if (filtre === 'sur_affecte') qCount = qCount.eq('statut_lettrage', 'sur_affecte')
       else qCount = qCount.eq('statut_lettrage', filtre)
       if (dateDebut) qCount = qCount.gte('date_operation', dateDebut)
       if (dateFin)   qCount = qCount.lte('date_operation', dateFin)
@@ -118,6 +124,7 @@ export function useLignesBancaires() {
         setNbLignesGlobal(Number(kpis.nb_lignes_global))
         setNbEnAttente471(Number(kpis.nb_en_attente_411))
         setNbNonLettres(Number(kpis.nb_non_lettres))
+        setNbSurAffectees(Number(kpis.nb_sur_affectees ?? 0))
         setMontantRestant(Number(kpis.montant_restant))
       }
 
@@ -164,6 +171,6 @@ export function useLignesBancaires() {
     dateFin, setDateFin: setDateFinEtReset,
     page, setPage, totalPages, totalLignes,
     rafraichir, rafraichirSilencieux, mettreAJourLigneBancaireLocale,
-    nbNonLettres, montantRestant, nbLignesGlobal, nbEnAttente411,
+    nbNonLettres, montantRestant, nbLignesGlobal, nbEnAttente411, nbSurAffectees,
   }
 }

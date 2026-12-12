@@ -1,6 +1,6 @@
 // Types pour le module de lettrage (Sprint 2)
 
-export type StatutLettrage = 'debit' | 'non_lettre' | 'partiel' | 'lettre' | 'en_attente_411'
+export type StatutLettrage = 'debit' | 'non_lettre' | 'partiel' | 'lettre' | 'en_attente_411' | 'sur_affecte'
 export type ClasseLettrage = 'facture' | 'autres' | 'cheque' | 'lcr' | 'compte_client' | 'attente_411' | '471'
 
 export interface LigneBancaireAvecStatut {

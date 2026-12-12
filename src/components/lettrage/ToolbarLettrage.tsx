@@ -13,6 +13,7 @@ interface Props {
   onDateFin: (v: string) => void
   onHistorique: () => void
   nbComptes?: number
+  nbSurAffectees?: number
   nbDetections?: number
   onLettrageAuto?: () => void
 }
@@ -24,9 +25,13 @@ const FILTRES: { val: FiltreStatut; label: string }[] = [
   { val: 'lettre',           label: 'Lettrées' },
   { val: 'compte',           label: 'Compte' },
   { val: 'autres_virements', label: 'Autres virements perçus' },
+  // Onglet ajoute avec la migration 201. Il n'est pas un confort : 'sur_affecte'
+  // sort du filtre « A lettrer », donc sans cet onglet une ligne sur-affectee
+  // disparaitrait de l'ecran au lieu d'etre corrigee.
+  { val: 'sur_affecte',      label: 'Anomalies' },
 ]
 
-export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, dateDebut, dateFin, onDateDebut, onDateFin, onHistorique, nbComptes, nbDetections, onLettrageAuto }: Props) {
+export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, dateDebut, dateFin, onDateDebut, onDateFin, onHistorique, nbComptes, nbSurAffectees, nbDetections, onLettrageAuto }: Props) {
   return (
     <div className="px-4 py-3 border-b border-gray-100 space-y-2">
       {/* Ligne 1 : recherche + période + historique */}
@@ -95,6 +100,15 @@ export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, date
               {f.label}
               {f.val === 'compte' && !!nbComptes && nbComptes > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-orange-400" />
+              )}
+              {f.val === 'sur_affecte' && !!nbSurAffectees && nbSurAffectees > 0 && (
+                <span
+                  className={`ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold ${
+                    filtre === f.val ? 'bg-white text-red-600' : 'bg-red-100 text-red-700'
+                  }`}
+                >
+                  {nbSurAffectees}
+                </span>
               )}
             </button>
           ))}
