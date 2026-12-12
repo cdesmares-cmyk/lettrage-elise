@@ -41,7 +41,17 @@ export function useContacts(codeClient: string | null) {
       .insert({ ...data, code_client: codeClient, actif: true } as never)
       .select('id, code_client, prenom, nom, email, telephone, role_contact, actif')
       .single()
-    if (error || !row) { toast.error('Erreur ajout contact'); return false }
+    if (error || !row) {
+      // La base sait précisément ce qui ne va pas : la contrainte
+      // contacts_client_org_email_code_uniq refuse un second contact avec la
+      // même adresse chez le même client. « Erreur ajout contact » laissait
+      // l'opérateur chercher sans indice, et réessayer.
+      const estDoublon = error?.code === '23505'
+      toast.error(estDoublon
+        ? 'Ce contact existe déjà pour ce client.'
+        : `Ajout impossible — ${error?.message ?? 'erreur inconnue'}`)
+      return false
+    }
     setContacts(prev => [...prev, row as Contact].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')))
     toast.success('Contact ajouté')
     return true

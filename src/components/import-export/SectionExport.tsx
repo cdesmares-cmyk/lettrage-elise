@@ -329,14 +329,26 @@ export function SectionExport() {
       interface RowClientNom { code_dso: string; nom: string }
       interface RowContact { id: string; email: string }
 
-      const [{ data: logsRaw }, { data: manuellesRaw }, { data: clientsRaw }] = await Promise.all([
+      // clientsData arrive déjà sous forme de tableau : fetchAll rend les
+      // lignes, pas une réponse { data } comme une requête directe.
+      const [{ data: logsRaw }, { data: manuellesRaw }, clientsData] = await Promise.all([
         supabase.from('relances_auto_log').select('id, resend_id, envoye_le, code_client, contact_email, montant_total, statut').gte('envoye_le', dateDebut).lte('envoye_le', dateFin + 'T23:59:59').order('envoye_le', { ascending: false }).limit(2000),
         supabase.from('relances').select('id, code_client, envoyee_le, note, note_operateur, contacts_ids, factures_ids').not('envoyee_le', 'is', null).gte('envoyee_le', dateDebut).lte('envoyee_le', dateFin + 'T23:59:59').order('envoyee_le', { ascending: false }).limit(1000),
-        supabase.from('clients').select('code_dso, nom'),
+        // CETTE LECTURE ÉTAIT TRONQUÉE À 1 000 LIGNES, en silence.
+        //
+        // PostgREST s'arrête à son plafond sans erreur ni avertissement : on
+        // croit avoir tout, on a mille. Mesuré le 2026-12-12 sur une base de
+        // 1 234 clients — 234 noms manquaient dans la map, et leur colonne
+        // « Nom client » sortait vide de l'export des relances, sans alerte.
+        //
+        // fetchAll est importé en haut de ce fichier et déjà utilisé trois
+        // fois plus bas : l'oubli portait sur cette ligne seule.
+        fetchAll<RowClientNom>((from, to) =>
+          supabase.from('clients').select('code_dso, nom').range(from, to)
+        ),
       ])
       const logs = (logsRaw ?? []) as RowLog[]
       const manuelles = (manuellesRaw ?? []) as RowManuelle[]
-      const clientsData = (clientsRaw ?? []) as RowClientNom[]
 
       if (!logs.length && !manuelles.length) { toast('Aucune relance à exporter', { icon: 'ℹ️' }); return }
 

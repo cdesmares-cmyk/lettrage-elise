@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parserCSV, parserXLSX, parseBoolean } from '../lib/parseursImport'
 import { CHAMPS_CLIENTS } from '../lib/champsImport'
-import { photographier, executerSousFilet } from '../lib/photoImport'
+import { photographier, executerSousFilet, verifierClesHomogenes } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -137,20 +137,35 @@ export function useImportClients() {
     }
 
     // Clients déjà en base : récupère code_dso + nom actuel
+    //
+    // LE SIRET EST LU ICI DEPUIS LE 2026-12-12, et c'est un correctif.
+    // L'écriture faisait `if (!r['siret']) delete r['siret']` pour ne pas
+    // écraser un SIRET existant avec du vide. Mais PostgREST exige que tous
+    // les objets d'un même lot portent EXACTEMENT les mêmes clés : dès qu'un
+    // lot de 500 mélangeait des clients avec et sans SIRET, il répondait
+    // `400 PGRST102 — All object keys must match` et l'import entier échouait,
+    // sur un message que personne ne peut relier à son fichier.
+    //
+    // La parade est celle déjà appliquée au `nom` trois lignes plus bas :
+    // relire la valeur en base et la réécrire, pour que la clé soit toujours
+    // présente sans rien perdre.
     interface RowClientNom {
       code_dso: string; nom: string
       commercial: string | null; commercial_id: string | null
+      siret: string | null
     }
     const nomsExistants: Record<string, string> = {}
+    const siretsExistants: Record<string, string | null> = {}
     const commerciauxExistants: Record<string, { commercial: string | null; commercial_id: string | null }> = {}
     for (let i = 0; i < tousLesCodes.length; i += 500) {
       const { data } = await supabase
         .from('clients')
-        .select('code_dso, nom, commercial, commercial_id')
+        .select('code_dso, nom, commercial, commercial_id, siret')
         .in('code_dso', tousLesCodes.slice(i, i + 500))
       const rows = data as unknown as RowClientNom[] | null
       rows?.forEach(r => {
         nomsExistants[r.code_dso] = r.nom
+        siretsExistants[r.code_dso] = r.siret
         commerciauxExistants[r.code_dso] = { commercial: r.commercial, commercial_id: r.commercial_id }
       })
     }
@@ -211,6 +226,7 @@ export function useImportClients() {
       nom_fichier: fichier.name,
       codes_existants: [...existants],
       noms_existants: nomsExistants,
+      sirets_existants: siretsExistants,
       commerciaux_existants: commerciauxExistants,
       commerciaux_non_reconnus,
     }
@@ -249,6 +265,7 @@ export function useImportClients() {
       //   - Client existant sans nom dans le fichier → nom actuel récupéré en base
       //   - Nouveau client sans nom dans le fichier  → nom = code_dso
       const nomsExistants = resultat.noms_existants ?? {}
+      const siretsExistants = resultat.sirets_existants ?? {}
 
       // Garde-fou : aucune ligne ne doit partir sans code client. Sans lui,
       // PostgreSQL repond « null value in column code_dso violates not-null
@@ -294,10 +311,18 @@ export function useImportClients() {
               // Priorité : nom en base (existant) > code_dso (fallback NOT NULL)
               r['nom'] = nomsExistants[code] ?? code
             }
-            if (!r['siret']) delete r['siret']
+            // Même traitement que le nom, et pour la même raison : la clé doit
+            // être présente sur TOUS les rangs du lot, sinon PostgREST rejette
+            // l'ensemble (PGRST102). On repose donc la valeur en base quand le
+            // fichier n'en fournit pas, au lieu de retirer la clé.
+            //
+            // `?? null` et non `|| null` : un SIRET vaut la chaîne vide dans
+            // certains fichiers, et c'est une valeur à écraser, pas à préserver.
+            if (!r['siret']) r['siret'] = siretsExistants[code] ?? null
             r['import_id'] = importRec!.id
             return r
           })
+          verifierClesHomogenes(lot, 'Import de comptes clients')
           const { error } = await supabase
             .from('clients')
             .upsert(lot as never, { onConflict: 'organisation_id,code_dso', ignoreDuplicates: false })

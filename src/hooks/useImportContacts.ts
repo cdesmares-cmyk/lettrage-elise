@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculerHash, detecterMapping, parserCSV, parserXLSX } from '../lib/parseursImport'
 import { CHAMPS_CONTACTS } from '../lib/champsImport'
-import { photographier, executerSousFilet } from '../lib/photoImport'
+import { photographier, executerSousFilet, verifierClesHomogenes } from '../lib/photoImport'
 import type { LigneMapping, ResultatAnalyse, ResultatValidation, ResultatImport } from '../types/import'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -104,6 +104,49 @@ export function useImportContacts() {
 
     const colNom = mapping.find(m => m.champ_cible === 'nom')?.colonne_source
     const colDelete = mapping.find(m => m.champ_cible === 'delete')?.colonne_source
+    const colId = mapping.find(m => m.champ_cible === 'id_contact')?.colonne_source
+
+    // ── ARRÊT TOTAL SI UN IDENTIFIANT APPARAÎT DEUX FOIS ──────────────────
+    //
+    // Depuis le 2026-12-12, `id_contact` n'est plus ignoré : quand il est
+    // fourni, c'est lui qui désigne le contact à modifier, et non plus le
+    // couple email + code client. C'est ce qui permet enfin de corriger une
+    // adresse par un export-réimport, au lieu de créer un doublon.
+    //
+    // Le revers : une ligne dupliquée dans Excel pour créer un second contact,
+    // dont on aurait oublié de vider la colonne identifiant, n'ajouterait pas
+    // un contact — elle en écraserait un.
+    //
+    // Deux lignes portant le même identifiant n'ont AUCUN cas d'usage
+    // légitime. On refuse donc le fichier entier plutôt que d'en deviner
+    // l'intention : décision de Clément, et c'est la bonne — l'erreur devient
+    // impossible au lieu de devenir visible.
+    if (colId) {
+      const vusId = new Map<string, number>()
+      const collisions: string[] = []
+      for (let idx = 0; idx < lignes.length; idx++) {
+        const id = (lignes[idx][colId] ?? '').trim()
+        if (!id) continue
+        const premier = vusId.get(id)
+        if (premier !== undefined) {
+          collisions.push(`« ${id} » lignes ${premier + 2} et ${idx + 2}`)
+        } else {
+          vusId.set(id, idx)
+        }
+      }
+      if (collisions.length) {
+        // +2 sur l'index : l'en-tête occupe la ligne 1 du tableur, et les
+        // humains comptent à partir de 1. C'est le numéro qu'ils liront dans
+        // Excel en allant corriger.
+        throw new Error(
+          `Import interrompu — le même identifiant de contact apparaît plusieurs fois : `
+          + `${collisions.slice(0, 5).join(' · ')}`
+          + `${collisions.length > 5 ? ` et ${collisions.length - 5} autre(s)` : ''}. `
+          + `Deux lignes ne peuvent pas désigner le même contact. `
+          + `Videz la colonne « id_contact » des lignes que vous vouliez créer, puis recommencez.`
+        )
+      }
+    }
 
     // Validation format + dédoublonnage intra-fichier (email+code_client)
     const vus = new Map<string, number>() // cle → index première occurrence
@@ -308,9 +351,56 @@ export function useImportContacts() {
             .eq('code_client', String(l['code_client']))
         }
 
+        // ── LES LIGNES QUI PORTENT UN IDENTIFIANT SE MODIFIENT PAR LUI ─────
+        //
+        // L'export écrit une colonne `id_contact` que l'import jetait
+        // (`delete r['id_contact']`). La clé restait donc le couple
+        // email + code client : corriger une adresse dans le fichier exporté
+        // créait un SECOND contact, et l'ancien, fautif, restait actif — les
+        // relances partaient aux deux. Reproduit le 2026-12-12.
+        //
+        // Avec l'identifiant, l'email redevient une donnée modifiable comme
+        // une autre. Le risque de la ligne dupliquée dans Excel est traité en
+        // amont, dans preparerImport : deux fois le même identifiant arrête
+        // l'import entier.
+        //
+        // UN IDENTIFIANT MAL FORMÉ NE FAIT RIEN ÉCHOUER. Une cellule qui ne
+        // contient pas un UUID est ignorée, et la ligne retombe sur l'ancien
+        // comportement. Un fichier bricolé à la main ne doit pas bloquer un
+        // import par ailleurs valide.
+        const estUuid = (v: unknown) =>
+          typeof v === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim())
+
+        const parId = aUpsert.filter(l => estUuid(l['id_contact']))
+        const parEmail = aUpsert.filter(l => !estUuid(l['id_contact']))
+
+        if (parId.length) {
+          await photographier(
+            importRec.id, 'contacts_client',
+            parId.map(l => ({ id: String(l['id_contact']).trim() })),
+          )
+        }
+
+        for (const l of parId) {
+          const r = { ...l } as Record<string, unknown>
+          const id = String(r['id_contact']).trim()
+          delete r['id_contact']
+          delete r['delete']
+          if (r['email']) r['email'] = String(r['email']).toLowerCase().trim()
+          const role = normaliserRole(String(r['role_contact'] ?? ''))
+          r['role_contact'] = (ROLES_CONNUS as readonly string[]).includes(role) ? role : 'autre'
+          r['import_id'] = importRec!.id
+          const { error } = await supabase
+            .from('contacts_client')
+            .update(r as never)
+            .eq('id', id)
+          if (error) throw error
+        }
+
         // Upsert par lots de 500 (ON CONFLICT sur email+code_client)
-        for (let i = 0; i < aUpsert.length; i += 500) {
-          const lot = aUpsert.slice(i, i + 500).map(row => {
+        for (let i = 0; i < parEmail.length; i += 500) {
+          const lot = parEmail.slice(i, i + 500).map(row => {
             const r = { ...row } as Record<string, unknown>
             // Normaliser email, retirer champ delete
             if (r['email']) r['email'] = String(r['email']).toLowerCase().trim()
@@ -326,6 +416,7 @@ export function useImportContacts() {
             r['import_id'] = importRec!.id
             return r
           })
+          verifierClesHomogenes(lot, 'Import de contacts')
           const { error } = await supabase
             .from('contacts_client')
             .upsert(lot as never, { onConflict: 'organisation_id,email,code_client', ignoreDuplicates: false })

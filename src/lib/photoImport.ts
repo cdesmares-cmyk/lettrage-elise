@@ -61,6 +61,51 @@ export type CleArchive = Record<string, string>
 const TAILLE_LOT = 500
 
 /**
+ * Refuse un lot dont les objets n'ont pas tous les mêmes clés.
+ *
+ * POURQUOI CE CONTRÔLE EXISTE. PostgREST exige que tous les objets d'un même
+ * INSERT ou UPSERT portent EXACTEMENT les mêmes clés. Sinon il répond :
+ *
+ *     400  PGRST102 — All object keys must match
+ *
+ * Le message ne nomme ni la colonne fautive, ni la ligne, ni le fichier.
+ * L'utilisateur le reçoit tel quel et ne peut rien en faire.
+ *
+ * Le cas s'est produit le 2026-12-12 sur l'import de clients : un
+ * `if (!r['siret']) delete r['siret']` retirait la clé des lignes sans SIRET,
+ * et tout un lot de 500 clients échouait dès qu'un fichier mélangeait les deux.
+ *
+ * Ce contrôle ne corrige rien — la bonne réponse est toujours de reposer la
+ * valeur plutôt que de retirer la clé. Il transforme une panne incompréhensible
+ * en message qui nomme la colonne, pour que la prochaine se diagnostique en
+ * dix secondes au lieu d'une heure.
+ */
+export function verifierClesHomogenes(lot: Record<string, unknown>[], contexte: string): void {
+  if (lot.length < 2) return
+
+  const reference = Object.keys(lot[0]).sort()
+  const refTexte = reference.join('|')
+
+  for (let i = 1; i < lot.length; i++) {
+    const cles = Object.keys(lot[i]).sort()
+    if (cles.join('|') === refTexte) continue
+
+    const manquantes = reference.filter(k => !cles.includes(k))
+    const en_trop    = cles.filter(k => !reference.includes(k))
+    const ecart = [
+      manquantes.length ? `absente(s) : ${manquantes.join(', ')}` : '',
+      en_trop.length    ? `en trop : ${en_trop.join(', ')}`       : '',
+    ].filter(Boolean).join(' · ')
+
+    throw new Error(
+      `${contexte} — la ligne ${i + 1} du lot n'a pas les mêmes colonnes que la première (${ecart}). `
+      + 'Toutes les lignes d\'un même envoi doivent porter les mêmes colonnes, '
+      + 'quitte à les laisser vides.'
+    )
+  }
+}
+
+/**
  * Photographie les lignes existantes qu'un import va écraser ou supprimer.
  *
  * À appeler AVANT la première écriture. Retourne le nombre de lignes

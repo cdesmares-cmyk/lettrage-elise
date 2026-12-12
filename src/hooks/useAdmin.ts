@@ -14,6 +14,7 @@ export interface ImportRecord {
     | 'import_clients'
     | 'import_contacts'
     | 'maj_statut_facture'
+    | 'import_groupements'
   nom_fichier: string | null
   nb_lignes_inserees: number | null
   nb_lignes_doublons: number | null

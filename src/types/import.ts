@@ -67,6 +67,7 @@ export interface ResultatValidation {
   nom_fichier: string
   codes_existants?: string[]          // codes_dso déjà en base
   noms_existants?: Record<string, string>  // nom actuel en base par code_dso — évite d'écraser lors d'un import sans colonne nom
+  sirets_existants?: Record<string, string | null>  // idem pour le SIRET : la cle doit rester presente sur tous les rangs du lot (PGRST102)
   // Commercial actuel en base par code_dso — permet de le RÉÉCRIRE tel quel quand
   // le fichier ne le reconnaît pas, au lieu de l'effacer.
   commerciaux_existants?: Record<string, { commercial: string | null; commercial_id: string | null }>

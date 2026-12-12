@@ -69,6 +69,7 @@ const LIBELLE_TYPE: Record<string, string> = {
   import_clients:     'Clients',
   import_contacts:    'Contacts',
   maj_statut_facture: 'Statuts',
+  import_groupements: 'Groupements',
 }
 
 const COULEUR_TYPE: Record<string, string> = {
@@ -78,6 +79,7 @@ const COULEUR_TYPE: Record<string, string> = {
   import_clients:     'bg-amber-100 text-amber-700',
   import_contacts:    'bg-rose-100 text-rose-700',
   maj_statut_facture: 'bg-slate-100 text-slate-700',
+  import_groupements: 'bg-teal-100 text-teal-700',
 }
 
 function formatDate(iso: string): string {

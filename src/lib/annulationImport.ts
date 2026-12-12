@@ -59,10 +59,20 @@
 //   écrit en réalité `reste_du` sur les factures en doublon dont le fichier
 //   fournit un solde. Il écrase donc, et il est soumis au même verrou.
 //
-// ÉTAPE C — À VENIR.
-//   L'import de groupements modifie des fiches clients sans écrire la moindre
-//   ligne dans `imports`. Il est invisible dans l'écran d'historique, donc
-//   hors de portée de l'annulation. Il doit d'abord y entrer.
+// ÉTAPE C — LIVRÉE (migration 203 + useImportGroupements).
+//   L'import de groupements modifiait des fiches clients sans écrire la
+//   moindre ligne dans `imports` : invisible dans l'historique, donc hors de
+//   portée de l'annulation, et sans photo pour restaurer quoi que ce soit.
+//   C'était le septième chemin d'écriture, absent du chantier initial, et
+//   celui qui ressemblait le plus au sinistre du 7 décembre.
+//
+//   Il suit désormais le même parcours que les six autres. Au passage, ses
+//   UPDATE étaient lancés sans que personne ne lise leur résultat : un échec
+//   passait pour un succès.
+//
+//   LES SEPT CHEMINS D'ÉCRITURE DE MASSE SONT DONC COUVERTS. Si un huitième
+//   apparaît un jour, il doit écrire dans `imports`, photographier avant
+//   d'écrire, et passer par executerSousFilet — dans cet ordre.
 //
 // ─── CE QUE FAIT CE FICHIER ────────────────────────────────────────────────
 //
@@ -77,6 +87,7 @@ export type TypeImport =
   | 'import_clients'
   | 'import_contacts'
   | 'maj_statut_facture'
+  | 'import_groupements'
 
 export type VerdictAnnulation =
   | { autorise: true }
@@ -118,6 +129,7 @@ export function verdictAnnulation(
     case 'import_clients':
     case 'import_contacts':
     case 'maj_statut_facture':
+    case 'import_groupements':
       return { autorise: true }
 
     // Un type inconnu n'a pas de branche dans la fonction SQL : elle ne
