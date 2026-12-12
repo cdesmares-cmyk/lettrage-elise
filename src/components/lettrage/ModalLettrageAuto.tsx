@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import toast from 'react-hot-toast'
-import { IcFlash, IcX } from '../Icones'
+import { IcFlash, IcX, IcLoader } from '../Icones'
 import type { DistribAuto } from '../../hooks/useDetectionListe'
 
 export interface LettrageAutoResult {
@@ -259,7 +259,7 @@ export function ModalLettrageAuto({ ouvert, distributions, onFermer, onSuccess }
                   disabled={nbSelectionnes === 0 || enCours}
                   className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-ockham-teal hover:bg-ockham-teal/90 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {enCours ? '⏳ Validation…' : <><IcFlash size={11} /> Valider {nbSelectionnes} lettrage{nbSelectionnes > 1 ? 's' : ''}</>}
+                  {enCours ? <><IcLoader size={11} className="inline-block mr-1" />Validation…</> : <><IcFlash size={11} /> Valider {nbSelectionnes} lettrage{nbSelectionnes > 1 ? 's' : ''}</>}
                 </button>
               </div>
             </div>

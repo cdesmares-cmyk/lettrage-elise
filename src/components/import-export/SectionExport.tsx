@@ -1,7 +1,7 @@
 // Section Export — sélection du type d'export puis panneau de configuration
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { IcBarChart, IcContacts, IcDownload, IcInfo, IcUsers } from '../Icones'
+import { IcBarChart, IcContacts, IcDownload, IcInfo, IcUsers, IcLoader } from '../Icones'
 import toast from 'react-hot-toast'
 import { exporterLettrageXls } from '../../lib/exportLettrageXls'
 import { exporterRelancesAutoXls, type LigneRelanceAuto } from '../../lib/exportXls'
@@ -517,7 +517,7 @@ export function SectionExport() {
                 disabled={chargement}
                 className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap self-end"
               >
-                {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
               </button>
             </div>
           </div>
@@ -550,7 +550,7 @@ export function SectionExport() {
                 disabled={chargement || !dateDebut || !dateFin}
                 className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap"
               >
-                {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
               </button>
             </div>
             <div className="border-t border-gray-100 pt-3 mt-4 grid grid-cols-2 gap-3 text-[11px] text-gray-500">
@@ -592,7 +592,7 @@ export function SectionExport() {
                 disabled={chargement}
                 className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap self-end"
               >
-                {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
               </button>
             </div>
           </div>
@@ -614,7 +614,7 @@ export function SectionExport() {
               </div>
               <button onClick={handleExportRelances} disabled={chargement || !dateDebut || !dateFin}
                 className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap">
-                {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
               </button>
             </div>
             <div className="border-t border-gray-100 pt-3 mt-4 text-[11px] text-gray-500">
@@ -655,7 +655,7 @@ export function SectionExport() {
                   disabled={chargement}
                   className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap self-end"
                 >
-                  {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                  {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
                 </button>
               </div>
             ) : (
@@ -672,7 +672,7 @@ export function SectionExport() {
                   disabled={chargement}
                   className="flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2 rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap self-end"
                 >
-                  {chargement ? '⟳ Export…' : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
+                  {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />Export…</> : <><IcDownload size={13} className="inline-block mr-1.5" />Exporter .xlsx</>}
                 </button>
               </div>
             )}

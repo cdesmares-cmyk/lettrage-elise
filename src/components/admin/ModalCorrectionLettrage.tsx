@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useAppData } from '../../contexts/AppDataContext'
 import toast from 'react-hot-toast'
 import { ModalBase } from './ModalBase'
-import { IcEdit } from '../Icones'
+import { IcEdit, IcLoader, IcTrash } from '../Icones'
 
 export function ModalCorrectionLettrage({ onClose }: { onClose: () => void }) {
   const { rafraichir } = useAppData()
@@ -77,7 +77,9 @@ export function ModalCorrectionLettrage({ onClose }: { onClose: () => void }) {
           disabled={!debut || !fin || chargement}
           className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-300 hover:bg-amber-100 px-4 py-2.5 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
-          {chargement ? '⏳ Suppression en cours…' : '🗑 Supprimer les lettrages sur la période'}
+          {chargement
+            ? <><IcLoader size={13} /> Suppression en cours…</>
+            : <><IcTrash size={13} /> Supprimer les lettrages sur la période</>}
         </button>
       </div>
     </ModalBase>

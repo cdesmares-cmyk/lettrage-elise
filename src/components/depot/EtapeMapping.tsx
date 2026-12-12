@@ -1,7 +1,7 @@
 // Étape 3 : correspondance des colonnes fichier → champs base de données
 import { CHAMPS_BANCAIRES, CHAMPS_FACTURES, CHAMPS_LETTRAGES, CHAMPS_CLIENTS, CHAMPS_CONTACTS, CHAMPS_STATUT_FACTURE } from '../../lib/champsImport'
 import type { LigneMapping, TypeFichier } from '../../types/import'
-import { IcWarning, IcCheck, IcFlash } from '../Icones'
+import { IcWarning, IcCheck, IcFlash, IcLoader } from '../Icones'
 
 interface Props {
   typeFichier: TypeFichier
@@ -172,7 +172,7 @@ export function EtapeMapping({
           className="flex items-center gap-2 bg-ockham-teal hover:bg-ockham-teal-dark disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
         >
           {chargement ? (
-            <><span className="animate-spin">⏳</span> Vérification en cours…</>
+            <><IcLoader size={13} /> Vérification en cours…</>
           ) : (
             'Prévisualiser l\'import'
           )}

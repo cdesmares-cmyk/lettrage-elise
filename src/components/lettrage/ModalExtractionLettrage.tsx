@@ -1,6 +1,6 @@
 // Modale d'extraction des lettrages — onglets [Interne] et [Comptable]
 import { useState } from 'react'
-import { IcDownload, IcX } from '../Icones'
+import { IcDownload, IcX, IcLoader } from '../Icones'
 import { exporterLettrageXls } from '../../lib/exportLettrageXls'
 import { TabExportComptable } from './TabExportComptable'
 import type { ExportComptable } from '../../hooks/useExportComptable'
@@ -133,12 +133,12 @@ export function ModalExtractionLettrage({ ouvert, onFermer, historique, chargeme
                 </div>
                 <button onClick={handleApercuInterne} disabled={calcul || !dateDebut || !dateFin}
                   className="text-sm font-semibold text-gray-700 border border-gray-300 bg-white hover:bg-gray-50 px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
-                  {calcul ? '⟳ Calcul…' : 'Aperçu du périmètre'}
+                  {calcul ? <><IcLoader size={13} /> Calcul…</> : 'Aperçu du périmètre'}
                 </button>
                 <button onClick={handleExportInterne} disabled={chargement || !dateDebut || !dateFin}
                   className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
                   {chargement
-                    ? <>⟳ Export…</>
+                    ? <><IcLoader size={13} /> Export…</>
                     : <><IcDownload size={13} className="inline-block mr-1.5" />Extraire XLS</>}
                 </button>
               </div>

@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useAppData } from '../../contexts/AppDataContext'
 import toast from 'react-hot-toast'
 import { ModalBase } from './ModalBase'
-import { IcTrash } from '../Icones'
+import { IcTrash, IcLoader, IcWarning } from '../Icones'
 
 // `contacts_client` et non `contacts` — corrigé le 2026-12-12.
 //
@@ -74,7 +74,7 @@ export function ModalReinitialisation({ onClose }: { onClose: () => void }) {
       <div className="px-6 py-5 space-y-5">
 
         <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-xs text-red-800">
-          <span className="flex-shrink-0 mt-0.5">🔴</span>
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
           <span>Action irréversible. Sélectionnez les données à supprimer définitivement.</span>
         </div>
 
@@ -128,7 +128,7 @@ export function ModalReinitialisation({ onClose }: { onClose: () => void }) {
                 disabled={confirmTexte !== 'CONFIRMER' || chargement}
                 className="text-sm font-bold text-white bg-red-600 hover:bg-red-700 px-5 py-2 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {chargement ? '⏳ En cours…' : 'Confirmer'}
+                {chargement ? <><IcLoader size={13} className="inline-block mr-1.5" />En cours…</> : 'Confirmer'}
               </button>
               <button
                 onClick={() => { setEtape2(false); setConfirmTexte('') }}

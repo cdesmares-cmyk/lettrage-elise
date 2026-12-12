@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { CHAMPS_BANCAIRES, CHAMPS_FACTURES, CHAMPS_LETTRAGES, CHAMPS_CLIENTS, CHAMPS_CONTACTS, CHAMPS_STATUT_FACTURE } from '../../lib/champsImport'
 import { parseDate } from '../../lib/parseursImport'
-import { IcUpload, IcWarning, IcInfo, IcDownload } from '../Icones'
+import { IcUpload, IcWarning, IcInfo, IcDownload, IcLoader } from '../Icones'
 import type { LigneMapping, ResultatValidation, TypeFichier } from '../../types/import'
 
 interface Props {
@@ -434,10 +434,14 @@ export function EtapeValidation({
           <button
             onClick={onConfirmer}
             disabled={chargement || (estClients || estContacts ? resultat.nb_total === 0 : resultat.nb_nouvelles === 0 && (resultat.nb_mises_a_jour ?? 0) === 0)}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
+            /* Teal et non emerald : c'est la couleur d'action d'Ockham, et
+               c'est déjà celle du bouton « Prévisualiser l'import » à l'étape
+               précédente. Deux écrans qui se suivent dans le même parcours ne
+               peuvent pas avoir deux verts différents pour le même geste. */
+            className="flex items-center gap-2 bg-ockham-teal hover:bg-ockham-teal-dark disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
           >
             {chargement ? (
-              <><span className="animate-spin">⏳</span> Import en cours…</>
+              <><IcLoader size={13} /> Import en cours…</>
             ) : (
               <><IcUpload size={13} className="inline-block mr-1.5" />Lancer l'import</>
             )}

@@ -1,6 +1,6 @@
 // Étape 2 : dépôt du fichier par glisser-déposer ou sélection
 import { useRef, useState } from 'react'
-import { IcDownload, IcFileText } from '../Icones'
+import { IcDownload, IcFileText, IcLoader } from '../Icones'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import type { TypeFichier } from '../../types/import'
@@ -210,7 +210,7 @@ export function EtapeUpload({ typeFichier, onFichierSelectionne, onRetour, charg
 
         {chargement ? (
           <>
-            <div className="text-3xl mb-3 animate-pulse">⏳</div>
+            <div className="mb-3 flex justify-center text-ockham-teal"><IcLoader size={28} /></div>
             <p className="font-semibold text-gray-700 text-sm">Analyse du fichier en cours…</p>
             <p className="text-gray-400 text-xs mt-1">Détection des colonnes et calcul du hash</p>
           </>
