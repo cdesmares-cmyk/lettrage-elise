@@ -50,7 +50,7 @@ function Item({ label, icon, onClick, danger, separator }: ItemProps) {
 
 export function MenuAdmin() {
   const { utilisateur, profil } = useAuth()
-  const { isAdmin, peutModifier, isCommercial, isExterne } = useRole()
+  const { isAdmin, isSuperAdmin, peutModifier, isCommercial, isExterne } = useRole()
   const [ouvert, setOuvert] = useState(false)
   const [modal, setModal] = useState<ModalId | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -120,7 +120,20 @@ export function MenuAdmin() {
             {!isExterne && peutModifier && (
               <Item label="Intégrations" icon={<IcLink size={14} />} onClick={() => ouvrir('integrations')} separator />
             )}
-            {!isExterne && isAdmin && (
+            {/* LA RÉINITIALISATION N'EST PLUS OFFERTE AUX CLIENTS — 2026-12-12.
+
+                Elle était visible par tout admin, donc par la personne qui a le
+                plus à perdre : cinq DELETE qui vident lettrages, factures,
+                lignes bancaires, imports et clients. Sur l'organisation de
+                démonstration, cela représente 1 237 clients et 2 979 factures.
+
+                Son besoin d'origine — repartir de zéro quand une mise en
+                service part de travers — est couvert depuis décembre par
+                l'annulation d'import : plus fine, réversible, avec photo du
+                « avant » et refus en cas de lettrage verrouillé. Il ne reste
+                que les démonstrations et les mises en service, c'est-à-dire
+                OCKHAM et non le client. */}
+            {!isExterne && isSuperAdmin && (
               <Item label="Réinitialisation" icon={<IcTrash size={14} />} onClick={() => ouvrir('reset')} danger separator />
             )}
             <Item

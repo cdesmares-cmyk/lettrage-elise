@@ -5,7 +5,15 @@ import toast from 'react-hot-toast'
 import { ModalBase } from './ModalBase'
 import { IcTrash } from '../Icones'
 
-type Entite = 'lettrages' | 'relances' | 'factures' | 'lignes_bancaires' | 'imports' | 'contacts' | 'clients'
+// `contacts_client` et non `contacts` — corrigé le 2026-12-12.
+//
+// La table `contacts` existe encore, vestige de la migration 012, mais elle
+// est VIDE : l'application est passée à `contacts_client` à la migration 017.
+// Cocher « Contacts » vidait donc une table morte, l'écran annonçait
+// « Réinitialisation effectuée », et les contacts étaient toujours là.
+//
+// Un bouton qui dit avoir effacé sans rien effacer est pire que pas de bouton.
+type Entite = 'lettrages' | 'relances' | 'factures' | 'lignes_bancaires' | 'imports' | 'contacts_client' | 'clients'
 
 const ENTITES: { id: Entite; label: string; description: string }[] = [
   { id: 'lettrages',       label: 'Lettrages',         description: 'Tous les rapprochements facture / relevé' },
@@ -13,12 +21,12 @@ const ENTITES: { id: Entite; label: string; description: string }[] = [
   { id: 'factures',        label: 'Factures',           description: 'Toutes les factures et avoirs importés' },
   { id: 'lignes_bancaires',label: 'Lignes bancaires',   description: 'Relevés bancaires importés' },
   { id: 'imports',         label: 'Historique imports', description: 'Journal des imports de fichiers' },
-  { id: 'contacts',        label: 'Contacts',           description: 'Contacts associés aux fiches client' },
+  { id: 'contacts_client', label: 'Contacts',           description: 'Contacts associés aux fiches client' },
   { id: 'clients',         label: 'Clients',            description: 'Tous les comptes clients' },
 ]
 
 // Ordre de suppression safe vis-à-vis des FK
-const ORDRE_SUPPRESSION: Entite[] = ['lettrages', 'relances', 'factures', 'lignes_bancaires', 'imports', 'contacts', 'clients']
+const ORDRE_SUPPRESSION: Entite[] = ['lettrages', 'relances', 'factures', 'lignes_bancaires', 'imports', 'contacts_client', 'clients']
 
 export function ModalReinitialisation({ onClose }: { onClose: () => void }) {
   const { rafraichir } = useAppData()

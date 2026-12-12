@@ -76,30 +76,21 @@ export function useAdmin() {
     }
   }
 
-  async function resetComplet(): Promise<boolean> {
-    setChargement(true)
-    try {
-      // Ordre strict : lettrages → factures → lignes_bancaires → imports → clients
-      for (const { table, col } of [
-        { table: 'lettrages', col: 'created_at' },
-        { table: 'factures', col: 'created_at' },
-        { table: 'lignes_bancaires', col: 'created_at' },
-        { table: 'imports', col: 'created_at' },
-        { table: 'clients', col: 'created_at' },
-      ]) {
-        const { error } = await supabase.from(table).delete().gte(col, '2000-01-01')
-        if (error) throw error
-      }
-      toast.success('Réinitialisation complète effectuée.')
-      await chargerImports()
-      return true
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erreur lors du reset.')
-      return false
-    } finally {
-      setChargement(false)
-    }
-  }
+  // resetComplet a ete supprime le 2026-12-12.
+  //
+  // Cinq DELETE successifs qui vidaient lettrages, factures, lignes bancaires,
+  // imports et clients — et PERSONNE NE L'APPELAIT. Defini, exporte, jamais
+  // utilise : la reinitialisation reelle vit dans ModalReinitialisation, qui a
+  // sa propre implementation.
+  //
+  // C'est exactement la situation d'annulerImport avant le 7 decembre : une
+  // fonction destructrice qui dort dans un hook, prete a etre rebranchee par
+  // distraction parce que son nom donne envie. On l'avait supprimee pour cette
+  // raison, celle-ci part pour la meme.
+  //
+  // Le besoin, lui, est couvert deux fois : par ModalReinitialisation — reserve
+  // au superadmin depuis ce jour — et surtout par l'annulation d'import, qui
+  // defait un import precis avec photo du « avant » plutot que de tout raser.
 
-  return { imports, chargement, chargerImports, supprimerLettrages, resetComplet }
+  return { imports, chargement, chargerImports, supprimerLettrages }
 }
