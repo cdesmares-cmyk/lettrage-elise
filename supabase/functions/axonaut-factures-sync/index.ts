@@ -106,6 +106,8 @@ type FactureAxonaut = {
   last_update_date?: string
   pre_tax_amount?: number
   total?: number
+  /** Le lien vers le PDF, present sur 500/500 factures observees le 14/12. */
+  public_path?: string
   company?: { id?: number; name?: string }
 }
 
@@ -444,6 +446,10 @@ Deno.serve(async (req: Request) => {
             montant_ht:    centimes(f.pre_tax_amount),
             montant_ttc:   centimes(f.total),
             est_avoir:     centimes(f.total) < 0,
+            // Le lien du PDF est deja dans la reponse — present sur 500/500
+            // factures observees. Le transmettre ne coute aucun appel, et evite
+            // d'attendre un passage d'axonaut-pdf-import.
+            pdf_url:       f.public_path ?? null,
             siret:         fiche?.siret ?? null,
           }
         })
