@@ -237,11 +237,35 @@ Deno.serve(async (req: Request) => {
   if (codeParCompany.size === 0)
     return json({ error: 'Le pont est vide — lancez axonaut-companies-map avant.' }, 400)
 
+  // ── Le verrou ─────────────────────────────────────────────────────────────
+  //
+  // Pris seulement quand on va ECRIRE : deux lectures ne se genent pas, deux
+  // ecritures journaliseraient deux fois la meme facture et avanceraient le
+  // marque-page de travers.
+  //
+  // La prise est atomique (migration 218) : si elle rend false, quelqu'un
+  // travaille deja sur cette organisation. On RENONCE — insister reviendrait a
+  // creer precisement la situation que le verrou evite.
+  let verrouPris = false
+  if (!simulation) {
+    const { data, error } = await supabase.rpc('prendre_verrou_sync_factures', {
+      p_organisation_id: organisation_id,
+      p_duree:           '15 minutes',
+    })
+    if (error) return json({ error: `Verrou : ${error.message}` }, 400)
+    verrouPris = data === true
+    if (!verrouPris)
+      return json({
+        error: 'Une synchro est déjà en cours sur cette organisation. Réessayez dans quelques minutes.',
+        verrou_occupe: true,
+      }, 409)
+  }
+
   // ── Parcours ──────────────────────────────────────────────────────────────
   //
   // `debutPassage` est capture MAINTENANT, avant la premiere lecture. C'est lui
-  // qui servira de nouveau marque-page au lot 3, et non l'heure de fin : une
-  // facture modifiee pendant le parcours tomberait sinon dans un angle mort.
+  // qui servira de nouveau marque-page, et non l'heure de fin : une facture
+  // modifiee pendant le parcours tomberait sinon dans un angle mort.
   const debutPassage = new Date().toISOString()
 
   const candidates: FactureAxonaut[] = []
@@ -305,7 +329,13 @@ Deno.serve(async (req: Request) => {
       .select('numero_piece, montant_ttc, montant_ht, code_client, date_emission')
       .eq('organisation_id', organisation_id)
       .in('numero_piece', lot)
-    if (error) return json({ error: `Lecture des factures : ${error.message}` }, 400)
+    if (error) {
+      // Seule sortie anticipee POSTERIEURE a la prise du verrou : on le rend
+      // avant de partir. S'en remettre a l'expiration retarderait le passage
+      // suivant d'un quart d'heure, pour rien.
+      if (verrouPris) await supabase.rpc('relacher_verrou_sync_factures', { p_organisation_id: organisation_id })
+      return json({ error: `Lecture des factures : ${error.message}` }, 400)
+    }
     for (const f of (data ?? []) as Record<string, unknown>[]) {
       dejaLa.set(String(f.numero_piece), {
         montant_ttc:   Number(f.montant_ttc),
@@ -456,6 +486,19 @@ Deno.serve(async (req: Request) => {
         else marquePageAvance = (data as string) ?? null
       }
     }
+  }
+
+  // ── Relâcher, quoi qu'il soit arrivé ──────────────────────────────────────
+  //
+  // Y compris apres un refus d'ecriture ou une erreur de lot : le verrou ne
+  // doit jamais survivre au passage qui l'a pris. Il expire seul au bout de
+  // quinze minutes, mais s'en remettre a l'expiration retarderait le passage
+  // suivant sans raison.
+  if (verrouPris) {
+    const { error } = await supabase.rpc('relacher_verrou_sync_factures', {
+      p_organisation_id: organisation_id,
+    })
+    if (error) console.error('[axonaut-factures-sync] relacher:', error.message)
   }
 
   const message = [
