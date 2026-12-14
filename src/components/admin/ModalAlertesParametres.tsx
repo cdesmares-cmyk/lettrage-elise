@@ -49,6 +49,69 @@ export function ModalAlertesParametres({ onClose }: Props) {
 
   const moiMeme = users.find(u => u.id === utilisateur?.id)
 
+  // ─── TEMPORAIRE — synchro Axonaut en rodage, voir le bloc plus bas ───────
+  const [syncArmee, setSyncArmee]       = useState(false)
+  const [sync, setSync]                 = useState<'simulation' | 'ecriture' | null>(null)
+  const [resultatSync, setResultatSync] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!profil?.organisation_id) return
+    supabase
+      .from('integrations')
+      .select('sync_factures_active')
+      .eq('organisation_id', profil.organisation_id)
+      .eq('provider', 'axonaut')
+      .maybeSingle()
+      .then(({ data }) => setSyncArmee(Boolean((data as { sync_factures_active?: boolean } | null)?.sync_factures_active)))
+  }, [profil?.organisation_id])
+
+  async function lancerSync(simulation: boolean) {
+    if (!profil?.organisation_id) return
+    setSync(simulation ? 'simulation' : 'ecriture')
+    setResultatSync(null)
+    try {
+      // Le jeton de l'utilisateur voyage avec l'appel : la fonction lit
+      // l'integration sous SON perimetre, donc personne ne peut declencher la
+      // synchro d'une organisation qui n'est pas la sienne.
+      const { data, error } = await supabase.functions.invoke('axonaut-factures-sync', {
+        body: { organisation_id: profil.organisation_id, simulation },
+      })
+      if (error) throw error
+      const r = data as Record<string, unknown>
+      if (r?.error) throw new Error(String(r.error))
+
+      const lignes = [
+        `Depuis le ${String(r.marque_page ?? '?').slice(0, 16).replace('T', ' ')}`,
+        `${r.nb_candidates} facture(s) vue(s) sur ${r.nb_pages_lues} page(s)`,
+        `${r.nb_a_creer} à créer · ${r.nb_a_mettre_a_jour} à mettre à jour · ${r.nb_inchangees} inchangée(s)`,
+      ]
+      if (Number(r.nb_sans_pont) > 0)  lignes.push(`${r.nb_sans_pont} sans correspondance client`)
+      if (Number(r.nb_erreurs) > 0 || Number(r.nb_rate_limit) > 0)
+        lignes.push(`${r.nb_erreurs} erreur(s) · ${r.nb_rate_limit} refus Axonaut`)
+
+      if (simulation) {
+        lignes.unshift('SIMULATION — rien n’a été écrit')
+        toast.success('Simulation terminée')
+      } else if (r.refus_ecriture) {
+        lignes.push(`ÉCRITURE REFUSÉE : ${r.refus_ecriture}`)
+        toast.error('Écriture refusée — rien n’a été écrit')
+      } else {
+        const e = (r.ecrit ?? {}) as Record<string, number>
+        lignes.push(`Écrit : ${e.factures_creees ?? 0} créée(s), ${e.factures_modifiees ?? 0} modifiée(s), ${e.clients_crees ?? 0} client(s)`)
+        lignes.push(r.marque_page_avance ? 'Marque-page avancé' : 'Marque-page NON avancé — la fenêtre sera rejouée')
+        toast.success(`${e.factures_creees ?? 0} créée(s), ${e.factures_modifiees ?? 0} modifiée(s)`)
+      }
+      setResultatSync(lignes.join('\n'))
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erreur inconnue'
+      setResultatSync(`Échec : ${msg}`)
+      toast.error('La synchro a échoué')
+    } finally {
+      setSync(null)
+    }
+  }
+  // ─── FIN DU TEMPORAIRE ──────────────────────────────────────────────────
+
   async function sauvegarder() {
     if (!profil?.organisation_id) return
     setSauvegarde(true)
@@ -222,6 +285,59 @@ export function ModalAlertesParametres({ onClose }: Props) {
             </div>
           </div>
         )}
+
+        {/*
+          ─── BLOC TEMPORAIRE — À RETIRER ─────────────────────────────────
+          Posé le 2026-12-14 pour déclencher la synchro Axonaut à la main
+          pendant quelques jours, le temps de voir comment elle se comporte
+          sur des journées ordinaires. Une fois le cron nocturne branché
+          (migration 218), ce bloc n'a plus de raison d'être et doit partir.
+
+          Il ne s'affiche que si l'organisation a une synchro armée : les
+          clients sans Axonaut ne voient rien.
+        */}
+        {syncArmee && (profil?.role === 'admin' || profil?.role === 'superadmin') && (
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+              Synchro Axonaut <span className="text-amber-500 normal-case font-medium">· en rodage</span>
+            </label>
+            <div className="bg-amber-50/60 border border-amber-200 rounded-lg px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-700">Récupérer les factures d'Axonaut</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Ne reprend que ce qui a changé depuis le dernier passage.
+                  </p>
+                </div>
+                <div className="flex gap-2 ml-3 flex-shrink-0">
+                  <button
+                    onClick={() => lancerSync(true)}
+                    disabled={sync !== null}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {sync === 'simulation' ? <IcLoader size={11} /> : null}
+                    Voir sans écrire
+                  </button>
+                  <button
+                    onClick={() => lancerSync(false)}
+                    disabled={sync !== null}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-ockham-teal text-ockham-teal hover:bg-ockham-teal/5 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {sync === 'ecriture' ? <IcLoader size={11} /> : null}
+                    Récupérer
+                  </button>
+                </div>
+              </div>
+
+              {resultatSync && (
+                <pre className="mt-2.5 pt-2.5 border-t border-amber-200 text-[11px] leading-relaxed text-gray-600 whitespace-pre-wrap font-mono">
+                  {resultatSync}
+                </pre>
+              )}
+            </div>
+          </div>
+        )}
+        {/* ─── FIN DU BLOC TEMPORAIRE ─────────────────────────────────── */}
 
         <div className="flex gap-2 justify-end pt-1">
           <button onClick={onClose} className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 transition-colors">
