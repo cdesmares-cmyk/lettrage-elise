@@ -113,7 +113,12 @@ export function resolveBalises(texte: string, ctx: {
     .replace(/\[Code client\]/gi, ctx.codeClient)
     .replace(/\[Montant dû\]/gi, _fmtEurosEmail.format(ctx.montantDu))
     .replace(/\[Date du jour\]/gi, dateJour)
-    .replace(/\[Nom organisation\]/gi, ctx.nomOrg ?? '')
+    // Le nom est nettoye ici parce qu'il part dans la LIGNE OBJET du mail.
+    // « Ockham Desmares\n » a vecu en base jusqu'a la migration 211, et la porte
+    // reste ouverte en amont : superadmin-data insere le nom brut a la creation
+    // d'une organisation alors qu'il le trim au renommage. Un geste defensif
+    // vaut mieux qu'un objet casse chez un debiteur.
+    .replace(/\[Nom organisation\]/gi, (ctx.nomOrg ?? '').replace(/\s+/g, ' ').trim())
 }
 
 

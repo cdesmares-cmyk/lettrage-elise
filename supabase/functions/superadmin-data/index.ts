@@ -131,15 +131,42 @@ Deno.serve(async (req: Request) => {
 
     // ── CREATE_ORG ────────────────────────────────────────────────────────────
     if (action === 'create_org') {
-      const { nom, slug, email_admin, nom_admin } = body
+      const { nom, slug, email_admin, nom_admin, siren, siret, raison_sociale } = body
       if (!nom || !slug || !email_admin)
         return json({ error: 'nom, slug et email_admin sont requis' }, 400)
+
+      // SIREN et SIRET sont facultatifs — on n'empeche pas une mise en service
+      // parce qu'un identifiant manque. Mais s'ils sont fournis, ils sont
+      // verifies : un SIRET a 14 chiffres, un SIREN en a 9. Les separateurs
+      // (espaces, points) sont retires avant controle, parce que c'est ainsi
+      // qu'on les lit sur un Kbis.
+      const chiffres = (v: unknown) => String(v ?? '').replace(/[^0-9]/g, '')
+      const sirenNet = chiffres(siren)
+      const siretNet = chiffres(siret)
+      if (siren && sirenNet.length !== 9)
+        return json({ error: `SIREN invalide : ${sirenNet.length} chiffres au lieu de 9` }, 400)
+      if (siret && siretNet.length !== 14)
+        return json({ error: `SIRET invalide : ${siretNet.length} chiffres au lieu de 14` }, 400)
+      // Les 9 premiers chiffres d'un SIRET SONT le SIREN. S'ils se contredisent,
+      // l'un des deux est faux et on ne devine pas lequel.
+      if (sirenNet && siretNet && !siretNet.startsWith(sirenNet))
+        return json({ error: 'Le SIRET ne commence pas par le SIREN indique' }, 400)
 
       const { data: existing } = await supabase.from('organisations').select('id').eq('slug', slug).maybeSingle()
       if (existing) return json({ error: `Le slug "${slug}" est déjà utilisé` }, 400)
 
+      // nom.trim() : le formulaire le fait deja, mais cette fonction est une
+      // porte ouverte a tout appel direct. Un nom avec un retour a la ligne
+      // part desormais dans la LIGNE OBJET des relances, via la balise
+      // [Nom organisation] des scenarios par defaut (migration 209).
       const { data: newOrg, error: errOrg } = await supabase
-        .from('organisations').insert({ nom, slug }).select('id').single()
+        .from('organisations').insert({
+          nom: String(nom).replace(/\s+/g, ' ').trim(),
+          slug,
+          siren: sirenNet || null,
+          siret: siretNet || null,
+          raison_sociale: raison_sociale ? String(raison_sociale).trim() : null,
+        }).select('id').single()
       if (errOrg) return json({ error: errOrg.message }, 400)
 
       const { data: invited, error: errInvite } = await supabase.auth.admin.inviteUserByEmail(

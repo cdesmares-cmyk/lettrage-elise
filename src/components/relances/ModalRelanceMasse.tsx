@@ -50,7 +50,7 @@ interface Resultat {
 }
 
 export function ModalRelanceMasse({ clients, gmailAuth, commentaires, onFermer, onFini }: Props) {
-  const { utilisateur } = useAuth()
+  const { utilisateur, profil } = useAuth()
   const { facturesActives, scenarios } = useAppData()
   const { estConnecte, provider = 'gmail', token: gmailToken, envoyerEmail, recupererSignature } = gmailAuth
   const nomProvider = provider === 'outlook' ? 'Outlook' : 'Gmail'
@@ -242,7 +242,10 @@ const DELAI_DEMARRAGE_S = 10
 
       const factureLignes = impayees.map(f => ({ numero: f.numero_piece, montantTtc: f.montant_ttc, restedu: f.reste_du, echeance: f.date_echeance, pdfUrl: f.axonaut_pdf_url }))
       const montantDu     = impayees.reduce((s, f) => s + f.reste_du, 0)
-      const ctx           = { nomClient: e.client.nom, codeClient: e.client.code_dso, montantDu }
+      // Voir ModalCompositionRelance : [Nom organisation] n'etait alimentee que
+      // par le robot. En masse, l'objet vient de setSujet(s.objet), donc des
+      // scenarios — il porte la balise lui aussi.
+      const ctx           = { nomClient: e.client.nom, codeClient: e.client.code_dso, montantDu, nomOrg: profil?.nom_organisation }
       const objetResolu   = resolveBalises(sujet.trim() || e.client.nom, ctx)
       const objetClient   = objetResolu.includes(e.client.code_dso) ? objetResolu : `${objetResolu} — ${e.client.nom} (${e.client.code_dso})`
       const corpsHtml     = scenarioCourant

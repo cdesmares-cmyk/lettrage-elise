@@ -40,7 +40,7 @@ interface Props {
 }
 
 export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, commentaires, onOuvrirContacts, niveauClient, joursDerniereRelance }: Props) {
-  const { utilisateur } = useAuth()
+  const { utilisateur, profil } = useAuth()
   const { peutModifier } = useRole()
   const { contacts, ajouter: ajouterContact } = useContacts(client?.code_dso ?? null)
   const { facturesActives, scenarios, membresOrg } = useAppData()
@@ -126,7 +126,12 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
   const membresAvecEmail = membresOrg.filter(m => m.email)
   const facturesSélectionnées = impayees.filter(f => facturesSel.includes(f.numero_piece))
   const montantDu = facturesSélectionnées.reduce((s, f) => s + f.reste_du, 0)
-  const ctx = { nomClient: client.nom, codeClient: client.code_dso, montantDu }
+  // nomOrg alimente la balise [Nom organisation], presente dans les objets des
+  // scenarios par defaut depuis la migration 209. Sans elle, resolveBalises
+  // retombe sur '' et l'objet part avec un trou a la place du nom de la
+  // structure. Le robot de nuit la passait deja ; ces deux ecrans ne le
+  // faisaient pas.
+  const ctx = { nomClient: client.nom, codeClient: client.code_dso, montantDu, nomOrg: profil?.nom_organisation }
 
   const objetFinal = scenarioCourant ? resolveBalises(scenarioCourant.objet, ctx) : ''
   const corpsResolu = scenarioCourant ? resolveBalises(scenarioCourant.corps_texte, ctx) : ''

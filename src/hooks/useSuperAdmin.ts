@@ -77,6 +77,7 @@ export function useSuperAdmin() {
 
   async function creerOrganisation(params: {
     nom: string; slug: string; email_admin: string; nom_admin?: string
+    siren?: string; siret?: string; raison_sociale?: string
   }): Promise<boolean> {
     try {
       const { data, error } = await supabase.functions.invoke('superadmin-data', {
