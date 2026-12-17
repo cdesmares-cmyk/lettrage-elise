@@ -137,11 +137,20 @@ const STATUT_ICONES = {
 
 type SortDir = 'asc' | 'desc'
 
-// Les colonnes Niveau et Ancienneté ne sont pas des champs de la ligne client :
-// elles viennent de alertesSignal. D'où le tri par accesseur plutôt que par nom
-// de champ — sans ça, aucun des deux en-têtes ne peut trier.
+// Cinq colonnes n'affichent pas le champ dont elles portent le nom. Niveau, J+
+// et Risque viennent de alertesSignal ; Encours TTC et Pièces actives sont
+// recalculés depuis le cache des factures. Toutes passent donc par un
+// accesseur : trier sur le nom de champ classerait sur un chiffre que personne
+// ne voit à l'écran.
+//
+// C'est ce qui arrivait à Encours TTC, qui affiche le solde net des avoirs et
+// se triait sur l'encours brut : tout client porteur d'un avoir descendait
+// sous des montants plus petits que le sien.
 const COL_NIVEAU = 'niveau_relance'
 const COL_ANCIENNETE = 'jours_derniere_relance'
+const COL_RISQUE = 'note_risque'
+const COL_ENCOURS = 'encours_total'
+const COL_PIECES = 'nb_impayees'
 
 /** `videEnBas` : une valeur absente n'est pas une petite valeur, elle ne se
  *  classe pas. Les clients jamais relancés restent en bas dans les deux sens,
@@ -242,7 +251,7 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
   const { peutModifier } = useRole()
   const [ouvert, setOuvert] = useState<string | null>(null)
   const [page, setPage] = useState(0)
-  const [sortCol, setSortCol] = useState<string>('encours_total')
+  const [sortCol, setSortCol] = useState<string>(COL_ENCOURS)
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [filtreAlertes, setFiltreAlertes] = useState(false)
   const [filtreASuivre, setFiltreASuivre] = useState(false)
@@ -326,13 +335,30 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
       if (a.est_gele) return false
       return a.niveau_relance === filtreNiveau
     })
-  // Niveau et ancienneté se lisent dans alertesSignal, les autres colonnes dans
-  // la ligne client. Gel et hors cycle ne se classent ni en niveau ni en
-  // ancienneté : ils n'ont pas de valeur, ils vont en bas.
-  const triAlerte = sortCol === COL_NIVEAU || sortCol === COL_ANCIENNETE
+  // RÈGLE : chaque branche ci-dessous doit reproduire À L'IDENTIQUE l'expression
+  // qui calcule la cellule correspondante dans le <tbody>, valeurs par défaut
+  // comprises. Toute divergence rouvre le bug : la liste se classe sur un
+  // chiffre absent de l'écran.
+  //
+  // Les trois colonnes issues de alertes_score. Un seul test pour deux faits,
+  // parce qu'ils ont la même cause : la valeur vient d'ailleurs que de la ligne
+  // client, et elle peut ne pas exister du tout. Un client sans ligne de score
+  // n'a donc pas un petit score, il n'en a pas — d'où videEnBas, qui le laisse
+  // en bas dans les deux sens. Encours et Pièces, eux, valent toujours un
+  // nombre : ils se trient par accesseur mais ne sont jamais vides.
+  const triAlerte = sortCol === COL_NIVEAU || sortCol === COL_ANCIENNETE || sortCol === COL_RISQUE
   function valeurTri(c: CompteClient): unknown {
+    // Solde net : même soustraction qu'à l'affichage (ligne « soldeNet »).
+    if (sortCol === COL_ENCOURS) return c.encours_total - (creditParClient?.get(c.code_dso) ?? 0)
+    // Pièces actives : avoirs compris, comptes _compte exclus — et le même
+    // repli sur nb_impayees quand le cache des factures n'est pas fourni.
+    if (sortCol === COL_PIECES) return nbPiecesParClient?.get(c.code_dso) ?? c.nb_impayees
     if (!triAlerte) return (c as unknown as Record<string, unknown>)[sortCol]
     const a = alertesSignal?.get(c.code_dso)
+    // Le gel ne se traite pas pareil selon la colonne, et c'est volontaire :
+    // RisqueCell AFFICHE le score d'un client gelé (barré), alors que
+    // NiveauCell et AncienneteCell le masquent. Le tri suit l'affichage.
+    if (sortCol === COL_RISQUE) return a?.score_risque ?? null
     if (!a || a.est_gele) return null
     if (sortCol === COL_NIVEAU) return a.niveau_relance
     return ancienneteRelance(a.jours_derniere_relance, dernieresRelances?.get(c.code_dso))
@@ -455,9 +481,9 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
             </th>
             <ColTh label="Code" col="code_dso" {...thProps} align="left" />
             <ColTh label="Nom" col="nom" {...thProps} align="left" />
-            <ColTh label="Encours TTC" col="encours_total" {...thProps} align="right" />
-            <ColTh label="Pièces actives" col="nb_impayees" {...thProps} align="center" />
-            <ColTh label="Risque" col="note_risque" {...thProps} align="left" />
+            <ColTh label="Encours TTC" col={COL_ENCOURS} {...thProps} align="right" title="Solde net : encours facturé moins les avoirs et sur-lettrages. Le tri suit ce montant." />
+            <ColTh label="Pièces actives" col={COL_PIECES} {...thProps} align="center" />
+            <ColTh label="Risque" col={COL_RISQUE} {...thProps} align="left" />
             <ColTh
               label="Niveau" col={COL_NIVEAU} {...thProps} align="left"
               title="Relances envoyées au client sur les factures encore ouvertes. N3 : mise en demeure recommandée."
