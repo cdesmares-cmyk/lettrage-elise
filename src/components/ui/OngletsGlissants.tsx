@@ -76,7 +76,23 @@ export function OngletsGlissants<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`relative inline-flex bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
+      // UNE GRILLE, ET NON UN FLEX — la pilule en depend entierement.
+      //
+      // En flex, `flex: 1 1 0` ne donne PAS des colonnes egales : `min-width`
+      // vaut `auto`, donc l'onglet le plus large est plancheé a la largeur de
+      // son texte pendant que les autres recoivent un quart du conteneur. La
+      // pilule, elle, fait exactement un quart — d'ou le decalage, et le
+      // libelle « Comptes client » qui depassait de son fond.
+      //
+      // `grid-auto-columns: 1fr` dans une grille a largeur automatique donne
+      // a TOUTES les colonnes la taille de la plus large. La pilule retombe
+      // alors pile sur l'onglet actif, sans la moindre mesure au pixel.
+      //
+      // 1fr et non minmax(0, 1fr) : l'utilitaire Tailwind auto-cols-fr produit
+      // le second, qui autorise une colonne a passer SOUS la largeur de son
+      // texte — le libelle serait alors rogne. D'ou le style en clair.
+      style={{ gridAutoFlow: 'column', gridAutoColumns: '1fr' }}
+      className={`relative inline-grid bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
     >
       {piluleVisible && (
         <span
@@ -100,7 +116,7 @@ export function OngletsGlissants<T extends string>({
             onClick={() => { setVersLaDroite(i >= index); onChange(o.val) }}
             title={o.title}
             aria-pressed={actif}
-            className={`relative z-[1] flex-1 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition-colors cursor-pointer ${
+            className={`relative z-[1] flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition-colors cursor-pointer ${
               compacte ? 'px-2.5 py-1.5 text-[11px]' : 'px-4 py-1.5 text-xs'
             } ${actif ? 'text-white' : 'text-gray-500 hover:text-gray-700'}`}
           >
