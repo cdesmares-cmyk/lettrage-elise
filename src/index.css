@@ -33,6 +33,80 @@
   animation: slide-up 0.18s ease-out both;
 }
 
+/* DEPLIAGE D'UNE LIGNE CLIENT — le panneau se deroule au lieu d'apparaitre.
+ *
+ * grid-template-rows 0fr -> 1fr anime la hauteur SANS qu'on ait a deviner un
+ * max-height. Un max-height trop genereux fait trainer la fin de l'animation
+ * dans le vide ; trop juste, il coupe le contenu. Ici la hauteur reelle est
+ * calculee par la grille, donc une facture de plus ou de moins ne demande
+ * aucun reglage.
+ *
+ * C'est une ANIMATION et non une transition, parce que le panneau est monte
+ * au moment ou on l'ouvre : il n'a pas d'etat precedent depuis lequel faire
+ * transiter. A la fermeture il est demonte, donc rien ne se joue — et c'est
+ * voulu : refermer ne doit jamais faire attendre.
+ */
+@keyframes deplier {
+  from { grid-template-rows: 0fr; }
+  to   { grid-template-rows: 1fr; }
+}
+.deplier {
+  display: grid;
+  animation: deplier 0.34s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.deplier > * {
+  overflow: hidden;
+}
+
+/* LA CASCADE — les pieces tombent l'une apres l'autre, pas d'un bloc.
+ *
+ * Elle ne porte que sur les huit premieres lignes : au-dela, le retard cumule
+ * se verrait comme une lenteur, et les lignes suivantes sont de toute facon
+ * sous la ligne de flottaison. Les autres apparaissent sans retard.
+ */
+@keyframes cascade-ligne {
+  from { opacity: 0; transform: translateY(-5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.cascade tbody tr {
+  animation: cascade-ligne 0.24s ease both;
+}
+.cascade tbody tr:nth-child(1) { animation-delay: 0.08s; }
+.cascade tbody tr:nth-child(2) { animation-delay: 0.12s; }
+.cascade tbody tr:nth-child(3) { animation-delay: 0.16s; }
+.cascade tbody tr:nth-child(4) { animation-delay: 0.20s; }
+.cascade tbody tr:nth-child(5) { animation-delay: 0.24s; }
+.cascade tbody tr:nth-child(6) { animation-delay: 0.28s; }
+.cascade tbody tr:nth-child(7) { animation-delay: 0.32s; }
+.cascade tbody tr:nth-child(8) { animation-delay: 0.36s; }
+
+/* MOUVEMENT REDUIT — a poser AVANT d'ajouter la moindre animation.
+ *
+ * Certaines personnes reglent leur systeme sur « reduire les animations »,
+ * pour des raisons qui vont du confort au trouble vestibulaire. Jusqu'ici
+ * l'application ne lisait pas ce reglage : les quatre animations ci-dessus
+ * jouaient pour tout le monde.
+ *
+ * LA DUREE N'EST PAS MISE A ZERO mais a 0,01 ms, et c'est voulu : a zero,
+ * les evenements transitionend et animationend ne partent plus du tout, et
+ * tout code qui les attend reste bloque. C'est la recette standard, et la
+ * raison de ce chiffre bizarre.
+ *
+ * CE QUE CETTE REGLE NE TOUCHE PAS, et ne doit pas toucher : le delai d'un
+ * bouton a pression. Celui-la n'est pas une animation, c'est un garde-fou —
+ * il est tenu en JavaScript et reste entier. Seule sa jauge cesse de glisser.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;

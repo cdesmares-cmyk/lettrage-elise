@@ -33,6 +33,7 @@ import { exporterXls } from '../lib/exportXls'
 import { ancienneteRelance } from '../lib/pilotageRelances'
 import { supabase } from '../lib/supabase'
 import type { CompteClient, FactureDetail, VueMode } from '../types/client'
+import { OngletsGlissants } from '../components/ui/OngletsGlissants'
 
 const VUES: { val: VueMode; label: string; icon: React.ReactNode }[] = [
   { val: 'nebuleuse', label: 'Nébuleuse', icon: <IcNetwork size={13} /> },
@@ -385,19 +386,17 @@ export function PageCompteClient() {
 
       {/* Toolbar : toggle vue + recherche */}
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="flex bg-white border border-gray-200 rounded-lg p-1 gap-0.5">
-          {VUES.map(v => (
-            <button
-              key={v.val}
-              onClick={() => setVue(v.val)}
-              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                vue === v.val ? 'bg-ockham-teal text-white' : 'text-gray-500 hover:bg-gray-100'
-              }`}
-            >
-              {v.icon} {v.label}
-            </button>
-          ))}
-        </div>
+{/* Le fond actif etait peint sur le bouton selectionne : au changement, un
+            fond disparaissait et un autre apparaissait ailleurs, sans rien entre
+            les deux. Il voyage maintenant d'un onglet a l'autre. Le clic, lui,
+            change la vue au meme instant qu'avant : l'animation suit, elle ne
+            commande rien. */}
+        <OngletsGlissants
+          options={VUES}
+          valeur={vue}
+          onChange={setVue}
+          ariaLabel="Vue de l'écran Compte client"
+        />
 
         <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-1.5 flex-1 max-w-xs">
           <IcSearch size={13} className="text-gray-400 flex-shrink-0" />
@@ -448,30 +447,20 @@ export function PageCompteClient() {
             personne selectionnee, il ne filtrerait rien et n'ajouterait que du
             bruit dans la barre. */}
         {(vue === 'clients' || vue === 'factures') && filtreCommercial && (
-          <div className="flex items-center rounded-lg border border-gray-200 overflow-hidden bg-white">
-            {([
-              ['tous',       'Les deux'],
-              ['commercial', 'Commercial'],
-              ['relance',    'Relance'],
-            ] as const).map(([v, label]) => (
-              <button
-                key={v}
-                onClick={() => setFiltreTitre(v)}
-                title={
-                  v === 'tous' ? 'Clients où cette personne est commercial ou responsable relance'
-                  : v === 'commercial' ? 'Uniquement les clients dont elle est le commercial'
-                  : 'Uniquement les clients dont elle est le responsable relance'
-                }
-                className={`px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                  filtreTitre === v
-                    ? 'bg-ockham-teal-muted text-ockham-teal-dark'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          /* Meme composant que les quatre vues, en taille compacte : deux
+             commutateurs sur une meme barre d'outils doivent se comporter
+             pareil, sinon chacun doit etre appris separement. */
+          <OngletsGlissants
+            taille="compacte"
+            valeur={filtreTitre}
+            onChange={setFiltreTitre}
+            ariaLabel="À quel titre la personne est rattachée au client"
+            options={[
+              { val: 'tous', label: 'Les deux', title: 'Clients où cette personne est commercial ou responsable relance' },
+              { val: 'commercial', label: 'Commercial', title: 'Uniquement les clients dont elle est le commercial' },
+              { val: 'relance', label: 'Relance', title: 'Uniquement les clients dont elle est le responsable relance' },
+            ]}
+          />
         )}
 
         {vue === 'clients' && (

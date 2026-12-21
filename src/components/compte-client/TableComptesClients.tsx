@@ -256,7 +256,6 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
   const [filtreAlertes, setFiltreAlertes] = useState(false)
   const [filtreASuivre, setFiltreASuivre] = useState(false)
   const [filtreNiveau, setFiltreNiveau] = useState<'tous' | NiveauRelance>('tous')
-  const [pendingUnfollow, setPendingUnfollow] = useState<string | null>(null)
   const [filtresRelance, setFiltresRelance] = useState<Set<EtatRelance>>(new Set(RELANCE_ETATS_TOUS))
   const [relancePopupOpen, setRelancePopupOpen] = useState(false)
   const relancePopupPos = useRef<{ top: number; left: number }>({ top: 0, left: 0 })
@@ -277,6 +276,38 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
     document.addEventListener('mousedown', onClickOutside)
     return () => document.removeEventListener('mousedown', onClickOutside)
   }, [relancePopupOpen])
+
+  // « NE PLUS SUIVRE » SE DEFAIT D'UN CLIC, donc il ne merite ni fenetre de
+  // confirmation ni maintien.
+  //
+  // Une pression de 800 ms protegerait un geste qu'on annule en 200 ms : elle
+  // couterait du temps a chaque fois sans rien empecher, et trente retraits
+  // d'affilee feraient trente maintiens. La vraie protection d'un geste
+  // reversible, c'est de pouvoir le defaire — pas de le rendre penible.
+  //
+  // Le retrait part donc IMMEDIATEMENT, et l'annulation vit dans le message :
+  // l'ecran ne retient personne, et l'erreur se repare en un clic.
+  function basculerASuivre(c: CompteClient) {
+    if (!onToggleASuivre) return
+    onToggleASuivre(c.code_dso)
+    if (!c.a_suivre) return
+    toast(
+      t => (
+        <span className="flex items-center gap-3 text-xs">
+          <span className="text-gray-700">
+            <span className="font-semibold">{c.nom}</span> retiré du suivi
+          </span>
+          <button
+            onClick={() => { onToggleASuivre(c.code_dso); toast.dismiss(t.id) }}
+            className="font-bold text-ockham-teal hover:text-ockham-teal-dark underline underline-offset-2 cursor-pointer"
+          >
+            Annuler
+          </button>
+        </span>
+      ),
+      { duration: 6000 },
+    )
+  }
 
   function toggle(code: string) {
     if (modeSelection) { onToggleSelection?.(code); return }
@@ -611,7 +642,7 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
                   </td>
                   <td className="px-2 py-3 text-center">
                     <button
-                      onClick={e => { e.stopPropagation(); c.a_suivre ? setPendingUnfollow(c.code_dso) : onToggleASuivre?.(c.code_dso) }}
+                      onClick={e => { e.stopPropagation(); basculerASuivre(c) }}
                       disabled={!peutModifier || !onToggleASuivre}
                       title={c.a_suivre ? 'Retirer de "À Suivre"' : 'Marquer À Suivre'}
                       className={`p-1 rounded transition-colors ${
@@ -785,6 +816,15 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
                 {estOuvert && !modeSelection && (
                   <tr key={`${c.code_dso}-fac`}>
                     <td colSpan={12} className="px-0 py-0 border-b border-gray-100">
+                      {/* deplier : la hauteur se deroule par grid-template-rows,
+                          donc aucune hauteur n'est codee en dur et une facture
+                          de plus ne demande aucun reglage.
+                          cascade : les lignes tombent l'une apres l'autre.
+                          Les deux sont des ANIMATIONS, jouees a l'ouverture : le
+                          panneau est monte a ce moment-la, et demonte a la
+                          fermeture. Refermer reste donc instantane — c'est
+                          volontaire, aucune animation ne doit faire attendre. */}
+                      <div className="deplier cascade">
                       <div className="bg-gray-50 border-l-2 border-ockham-teal ml-0 overflow-hidden">
                         {factures.length === 0 && nbReglees > 0 && !estHistoriqueCharge(c.code_dso) ? (
                           // Toutes les factures sont réglées — pas d'impayée en mémoire
@@ -824,6 +864,7 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
                           </>
                         )}
                       </div>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -835,43 +876,6 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
 
       <Pagination page={page} total={nbPages} onChange={setPage} />
 
-      {pendingUnfollow && (() => {
-        const clientCible = clients.find(c => c.code_dso === pendingUnfollow)
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden">
-              <div className="px-6 py-4 flex items-center gap-3" style={{ background: '#0E1A2B' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4CC5BB" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle cx="12" cy="12" r="3" fill="#4CC5BB" fillOpacity="0.3"/>
-                </svg>
-                <h2 className="text-sm font-bold text-white">Ne plus suivre ce client ?</h2>
-              </div>
-              <div className="px-5 py-5 flex flex-col items-center gap-4 text-center">
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  Retirer <span className="font-semibold text-gray-800">{clientCible?.nom ?? pendingUnfollow}</span> de la liste "À suivre" ?
-                </p>
-                <div className="flex gap-2.5 justify-center">
-                  <button
-                    onClick={() => { onToggleASuivre?.(pendingUnfollow); setPendingUnfollow(null) }}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[11.5px] font-semibold border border-teal-600/30 bg-teal-600/[0.07] text-teal-700 hover:bg-teal-600/[0.14] transition-colors"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    Oui, retirer
-                  </button>
-                  <button
-                    onClick={() => setPendingUnfollow(null)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[11.5px] font-semibold border border-red-500/25 bg-red-500/[0.06] text-red-600 hover:bg-red-500/[0.12] transition-colors"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    Annuler
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
 
       {relancePopupOpen && (
         <div

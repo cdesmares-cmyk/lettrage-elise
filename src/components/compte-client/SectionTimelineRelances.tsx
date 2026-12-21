@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
+import { BoutonPression } from '../ui/BoutonPression'
 import { useAppData } from '../../contexts/AppDataContext'
 import { useAuth } from '../../contexts/AuthContext'
 import type { Relance, StatutRelance } from '../../hooks/useRelances'
@@ -195,12 +196,15 @@ function LigneEchange({ echange: e, isPremiere, onEnregistrer, onSupprimer }: Pr
             {confirme ? (
               <span className="flex items-center gap-2">
                 <span className="text-[10px] text-gray-500">Retirer cette trace ?</span>
-                <button
-                  onClick={() => { setConfirme(false); onSupprimer(e.id) }}
-                  className="text-[10px] font-bold text-red-600 border border-red-200 bg-red-50 px-2.5 py-1 rounded-lg hover:bg-red-100 transition-colors cursor-pointer"
+                {/* La deuxieme fenetre se cliquait par reflexe : elle
+                    demandait la decision APRES que le geste avait commence. Le
+                    maintien la demande PENDANT, et relacher suffit a renoncer. */}
+                <BoutonPression
+                  onValider={() => { setConfirme(false); onSupprimer(e.id) }}
+                  libelleEnCours="…"
                 >
                   Confirmer
-                </button>
+                </BoutonPression>
                 <button
                   onClick={() => setConfirme(false)}
                   className="text-[10px] text-gray-400 hover:text-gray-600 cursor-pointer"

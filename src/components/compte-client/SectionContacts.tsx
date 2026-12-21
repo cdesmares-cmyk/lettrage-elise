@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useContacts, type Contact, type RoleContact } from '../../hooks/useContacts'
 import { useRole } from '../../contexts/RoleContext'
+import { BoutonPression } from '../ui/BoutonPression'
 
 const ROLES: { val: RoleContact; label: string; cls: string }[] = [
   { val: 'comptabilite', label: 'Comptabilité', cls: 'bg-ockham-teal-muted text-ockham-teal-dark border-ockham-teal/40' },
@@ -89,7 +90,17 @@ export function SectionContacts({ codeClient }: Props) {
               {peutModifier && !enEdition && (
                 <div className="flex gap-1 flex-shrink-0">
                   <button onClick={() => ouvrirEdition(c)} className="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-ockham-teal hover:bg-ockham-teal-muted transition-colors text-xs" title="Modifier">✏</button>
-                  <button onClick={() => desactiver(c.id)} className="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors text-xs" title="Supprimer">✕</button>
+                  {/* Ce bouton effacait un contact SANS AUCUNE confirmation :
+                      une croix, et c'etait parti. C'est exactement le cas ou le
+                      maintien gagne sa place — il ne protege rien d'utile sur un
+                      geste qu'on defait d'un clic, il protege ici un geste qu'on
+                      ne defait pas. */}
+                  <BoutonPression
+                    compact
+                    onValider={() => desactiver(c.id)}
+                    title="Maintenir pour supprimer ce contact"
+                    aria-label="Supprimer ce contact"
+                  >✕</BoutonPression>
                 </div>
               )}
             </div>

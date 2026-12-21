@@ -608,15 +608,40 @@ const DELAI_DEMARRAGE_S = 10
                     Annuler
                   </button>
                 )}
+                {/* CE BOUTON N'EST PAS REMPLACE PAR UN BOUTON-BARRE, et c'est
+                    deliberé. Il porte deja la sortie de secours — pendant
+                    l'envoi il devient « Arreter » — et un composant qui ne
+                    saurait qu'afficher une progression la ferait disparaitre.
+                    Une barre qui enleve le moyen de s'arreter est exactement
+                    ce qu'on voulait eviter.
+
+                    La barre vient donc DANS le bouton : le remplissage suit le
+                    vrai compteur current/total, jamais une horloge. Le libelle
+                    et l'action ne bougent pas. */}
                 <button
                   onClick={progression.enCours ? demanderArret : handleEnvoyer}
                   disabled={progression.enCours ? arretAffiche : !peutEnvoyer}
-                  className={`flex-[2] flex items-center justify-center gap-2 disabled:opacity-40 text-sm font-semibold py-2.5 rounded-lg transition-colors ${
+                  role={progression.enCours ? 'progressbar' : undefined}
+                  aria-valuemin={progression.enCours ? 0 : undefined}
+                  aria-valuemax={progression.enCours ? progression.total : undefined}
+                  aria-valuenow={progression.enCours ? progression.current : undefined}
+                  className={`relative overflow-hidden flex-[2] flex items-center justify-center gap-2 disabled:opacity-40 text-sm font-semibold py-2.5 rounded-lg transition-colors ${
                     progression.enCours
                       ? 'bg-red-600 hover:bg-red-700 text-white'
                       : 'bg-ockham-teal hover:bg-ockham-teal-dark text-white'
                   }`}
                 >
+                  {progression.enCours && progression.total > 0 && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-y-0 left-0 bg-white/20"
+                      style={{
+                        width: `${(progression.current / progression.total) * 100}%`,
+                        transition: 'width .4s cubic-bezier(.4,0,.2,1)',
+                      }}
+                    />
+                  )}
+                  <span className="relative z-[1] inline-flex items-center gap-2">
                   {compteARebours > 0
                     ? `⏹ Annuler · démarrage dans ${compteARebours} s`
                     : progression.enCours
@@ -628,6 +653,7 @@ const DELAI_DEMARRAGE_S = 10
                     : estConnecte
                       ? `✉ Envoyer ${avecContact.length} email${avecContact.length > 1 ? 's' : ''} via ${nomProvider}`
                       : `✉ Enregistrer ${avecContact.length} relance${avecContact.length > 1 ? 's' : ''}`}
+                  </span>
                 </button>
               </>
             ) : (
