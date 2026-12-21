@@ -28,6 +28,9 @@ interface Props {
   nbClients: number
   nbFactures: number
   encours: number
+  /** La vue courante ne se filtre pas. La rangee garde alors sa place sans
+   *  rien montrer, pour que la page au-dessous ne remonte pas. */
+  indisponible?: boolean
 }
 
 const NIVEAUX = [0, 1, 2, 3] as const
@@ -75,6 +78,7 @@ function raccourcisAnnees(): { label: string; debut: string; fin: string }[] {
 
 export function BarreFiltrePilotage({
   filtre, setFiltre, reinitialiser, nbClients, nbFactures, encours,
+  indisponible = false,
 }: Props) {
   const [ouvert, setOuvert] = useState(false)
   const nbActifs = nbCriteresActifs(filtre)
@@ -97,7 +101,20 @@ export function BarreFiltrePilotage({
 
   return (
     <div className="mb-4">
-      <div className="flex items-center gap-3 flex-wrap">
+      {/* LA RANGEE EST TOUJOURS RENDUE, MEME QUAND ELLE NE SERT PAS.
+          Avant, elle n'existait pas du tout sur Nebuleuse et Fil du jour :
+          toute la page remontait de sa hauteur au changement d'onglet, et la
+          barre des vues sautait sous le curseur au moment meme ou on venait
+          de cliquer dedans.
+
+          invisible la vide SANS liberer sa place, donc la hauteur reservee
+          vient du MEME markup : elle ne peut pas deriver si le bouton change
+          de taille un jour. Une hauteur ecrite en dur l'aurait fait, et en
+          silence.
+
+          visibility: hidden la retire aussi des lecteurs d'ecran et du
+          parcours au clavier — ce que opacity: 0 n'aurait pas fait. */}
+      <div className={`flex items-center gap-3 flex-wrap ${indisponible ? 'invisible pointer-events-none' : ''}`}>
         <button
           onClick={() => setOuvert(o => !o)}
           className={`inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
@@ -139,7 +156,7 @@ export function BarreFiltrePilotage({
         )}
       </div>
 
-      {ouvert && (
+      {ouvert && !indisponible && (
         <div className="mt-2 bg-white border border-gray-200 rounded-xl p-4 space-y-4">
           <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">

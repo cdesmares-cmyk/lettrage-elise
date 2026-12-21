@@ -373,16 +373,18 @@ export function PageCompteClient() {
       {/* KPIs */}
       <BarreKpis kpis={kpisVueFiltree} chargement={comptes.chargement} rafraichissement={comptes.enRafraichissement} />
 
-      {(vue === 'clients' || vue === 'factures') && (
-        <BarreFiltrePilotage
-          filtre={filtre}
-          setFiltre={setFiltre}
-          reinitialiser={reinitialiserFiltre}
-          nbClients={totauxFiltre.nbClients}
-          nbFactures={totauxFiltre.nbFactures}
-          encours={totauxFiltre.encours}
-        />
-      )}
+      {/* Rendue en PERMANENCE, vidée sur les vues qui ne se filtrent pas :
+          sans ça, toute la page remontait de la hauteur de cette rangée au
+          changement d'onglet, et la barre des vues sautait sous le curseur. */}
+      <BarreFiltrePilotage
+        filtre={filtre}
+        setFiltre={setFiltre}
+        reinitialiser={reinitialiserFiltre}
+        nbClients={totauxFiltre.nbClients}
+        nbFactures={totauxFiltre.nbFactures}
+        encours={totauxFiltre.encours}
+        indisponible={vue !== 'clients' && vue !== 'factures'}
+      />
 
       {/* Toolbar : toggle vue + recherche */}
       <div className="flex items-center gap-3 mb-4 flex-wrap">
