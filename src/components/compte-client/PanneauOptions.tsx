@@ -66,6 +66,7 @@ interface Props {
     code_groupement: string | null
     siret: string | null
     note_client?: string | null
+    responsable_relance_id?: string | null
   }) => Promise<boolean>
   /** Appele apres l'enregistrement d'un echange hors Ockham, pour que le J+
    *  et le bouton Relancer de la liste se mettent a jour sans rechargement. */
@@ -125,6 +126,11 @@ function ComboRef({
 }
 
 // Dropdown strict pour les champs gérés uniquement par l'admin (opérateur)
+/** Le responsable relance ne se choisit que parmi ces roles. Au niveau
+ *  module : c'est une constante, et la declarer dans le composant la ferait
+ *  entrer dans les dependances du useMemo qui l'utilise. */
+const ROLES_RESPONSABLE = ['admin', 'responsable_poste_client']
+
 function SelectRef({
   label, valeur, setValeur, options, labels,
 }: { label: string; valeur: string; setValeur: (v: string) => void; options: string[]; labels?: string[] }) {
@@ -158,7 +164,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
   const [formSuspension, setFormSuspension] = useState(false)
   const [motifSuspension, setMotifSuspension] = useState('')
   const [suspensionEnCours, setSuspensionEnCours] = useState(false)
-  const [commerciauxData, setCommerciauxData] = useState<{ id: string; nom: string; prenom: string; actif: boolean | null }[]>([])
+  const [commerciauxData, setCommerciauxData] = useState<{ id: string; nom: string; prenom: string; actif: boolean | null; role: string }[]>([])
   const { valeurs: plateformes, ajouter: ajouterPlateforme } = useRefValeurs('plateforme')
 
   const chargerCommerciaux = useCallback(async () => {
@@ -166,8 +172,8 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
     // le libelle affiche se resout contre cette liste, et sans eux une fiche
     // affectee a un partant afficherait un champ vide. Le tri entre proposes
     // et non proposes se fait plus bas, a l'affichage.
-    const { data } = await supabase.from('utilisateurs').select('id, prenom, nom, actif').neq('role', 'externe').order('nom')
-    setCommerciauxData((data as unknown as { id: string; nom: string; prenom: string; actif: boolean | null }[] | null)?.filter(u => u.nom) ?? [])
+    const { data } = await supabase.from('utilisateurs').select('id, prenom, nom, actif, role').neq('role', 'externe').order('nom')
+    setCommerciauxData((data as unknown as { id: string; nom: string; prenom: string; actif: boolean | null; role: string }[] | null)?.filter(u => u.nom) ?? [])
   }, [])
 
   useEffect(() => { chargerCommerciaux() }, [chargerCommerciaux])
@@ -178,6 +184,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
   const [statut, setStatut]           = useState<StatutJuridique | ''>('')
   const [commercial, setCommercial]   = useState('')
   const [commercialId, setCommercialId] = useState<string | null>(null)
+  const [responsableId, setResponsableId] = useState<string | null>(null)
 
   // Le LIEN fait foi, le texte n'est qu'un affichage — c'est la regle posee par
   // la migration 117. Le libelle affiche se deduit donc du lien des qu'il
@@ -207,6 +214,30 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
     [commerciauxData, commercialId],
   )
   const nomComplet = (u: { nom: string; prenom: string }) => u.prenom ? `${u.nom} ${u.prenom}` : u.nom
+
+  // LE RESPONSABLE RELANCE SE CHOISIT PARMI LES ADMINS ET LES CREDIT MANAGERS.
+  // Restriction demandee par Clement le 18/12 : c'est une charge de
+  // recouvrement, pas une charge commerciale.
+  //
+  // Deux exceptions a la restriction, et ce sont les memes que pour le
+  // commercial : la personne DEJA AFFECTEE reste proposee meme si elle a
+  // change de role ou a ete desactivee. Sans ca, ouvrir la fiche afficherait
+  // un champ vide sur un compte pourtant attribue, et l'enregistrement
+  // suivant aurait l'air de l'effacer.
+  const responsablesProposes = useMemo(
+    () => commerciauxData.filter(u =>
+      (u.actif !== false && ROLES_RESPONSABLE.includes(u.role)) || u.id === responsableId,
+    ),
+    [commerciauxData, responsableId],
+  )
+  const libelleResponsable = (u: { nom: string; prenom: string; actif: boolean | null; role: string }) => {
+    const base = nomComplet(u)
+    if (u.actif === false) return `${base} (inactif)`
+    // Le role est rappele quand il sort de la restriction : il explique
+    // pourquoi cette personne est la, alors qu'elle ne serait plus proposee.
+    if (!ROLES_RESPONSABLE.includes(u.role)) return `${base} (hors périmètre)`
+    return base
+  }
   const [operateur, setOperateur]     = useState('')
   const [plateforme, setPlateforme]   = useState('')
   const [groupement, setGroupement]   = useState('')
@@ -271,6 +302,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
       setStatut(client.statut_juridique ?? '')
       setCommercial(client.commercial ?? '')
       setCommercialId(client.commercial_id ?? null)
+      setResponsableId(client.responsable_relance_id ?? null)
       setOperateur(client.operateur ?? '')
       setPlateforme(client.plateforme ?? '')
       setGroupement(client.code_groupement ?? '')
@@ -374,6 +406,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
       code_groupement: groupement.trim() || null,
       siret: siret.trim() || null,
       note_client: noteClient.trim() || null,
+      responsable_relance_id: responsableId,
     })
     setEnregistrement(false)
     if (ok) onFermer()
@@ -429,7 +462,8 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
     plateforme   !== (client.plateforme    ?? '') ||
     groupement   !== (client.code_groupement ?? '') ||
     siret        !== (client.siret         ?? '') ||
-    noteClient   !== (client.note_client   ?? '')
+    noteClient   !== (client.note_client   ?? '') ||
+    responsableId !== (client.responsable_relance_id ?? null)
 
   const LABELS_ONGLETS: Record<Onglet, string> = {
     infos:         'Infos',
@@ -907,6 +941,18 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
               }}
               options={commerciauxProposes.map(nomComplet)}
               labels={commerciauxProposes.map(u => u.actif === false ? `${nomComplet(u)} (inactif)` : nomComplet(u))}
+            />
+
+            {/* Responsable relance. Contrairement au Commercial juste au-dessus,
+                la valeur du <select> est l'IDENTIFIANT et non le nom : ce champ
+                n'a pas de jumeau texte, donc rien ne rattrape deux homonymes.
+                Voir migration 222. */}
+            <SelectRef
+              label="Responsable relance"
+              valeur={responsableId ?? ''}
+              setValeur={id => setResponsableId(id || null)}
+              options={responsablesProposes.map(u => u.id)}
+              labels={responsablesProposes.map(libelleResponsable)}
             />
 
             {/* Rappel personnel */}

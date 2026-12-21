@@ -10,6 +10,10 @@ export interface CompteClient {
   statut_juridique: StatutJuridique | null
   commercial: string | null
   commercial_id: string | null
+  /** Qui pilote le recouvrement : un admin ou un Credit Manager. Lien seul,
+   *  sans jumeau texte — contrairement a commercial/commercial_id, dont le
+   *  doublon a deja coute un defaut en production. Voir migration 222. */
+  responsable_relance_id: string | null
   operateur: string | null
   plateforme: string | null
   code_groupement: string | null

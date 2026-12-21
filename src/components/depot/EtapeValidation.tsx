@@ -160,6 +160,34 @@ export function EtapeValidation({
         </div>
       )}
 
+      {/* Bannière responsables relance non reconnus (import_clients) */}
+      {(resultat.responsables_non_reconnus?.length ?? 0) > 0 && (
+        <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3 text-sm text-amber-800">
+          <IcWarning size={15} className="flex-shrink-0 mt-0.5" />
+          <div>
+            <strong>
+              {resultat.responsables_non_reconnus!.length} valeur
+              {resultat.responsables_non_reconnus!.length > 1 ? 's' : ''} de la colonne Responsable relance
+              non reconnue{resultat.responsables_non_reconnus!.length > 1 ? 's' : ''}
+            </strong>
+            {' '}— ces clients <strong>garderont leur responsable actuel</strong>, rien ne sera effacé.
+            <div className="mt-1.5 font-mono text-[11px] leading-relaxed">
+              {resultat.responsables_non_reconnus!.slice(0, 8).map(c => (
+                <div key={c.valeur}>« {c.valeur} » — {c.nb} ligne{c.nb > 1 ? 's' : ''}</div>
+              ))}
+              {resultat.responsables_non_reconnus!.length > 8 && (
+                <div>… et {resultat.responsables_non_reconnus!.length - 8} autre(s)</div>
+              )}
+            </div>
+            <div className="mt-1.5 text-[12px]">
+              Ce rôle ne se confie qu'à un <strong>administrateur</strong> ou un <strong>Credit Manager</strong> :
+              une personne connue mais sans ce rôle est refusée ici. Utilisez son <strong>adresse email</strong>,
+              c'est la seule clé sans ambiguïté.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bannière commerciaux non reconnus (import_clients) */}
       {(resultat.commerciaux_non_reconnus?.length ?? 0) > 0 && (
         <div className="flex gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3 text-sm text-amber-800">

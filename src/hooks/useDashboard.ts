@@ -564,14 +564,21 @@ export function useDashboard() {
     // portefeuilles sans sortir du total, et personne ne le verrait plus.
     // Il rejoint « Non attribues », qui est deja decrit ici comme un sujet de
     // travail et non comme un residu — c'est exactement ce qu'il est devenu.
+    // UN CLIENT PEUT COMPTER DANS DEUX PORTEFEUILLES : celui de son
+    // commercial et celui de son responsable relance. C'est le but meme du
+    // champ — le Credit Manager n'avait aucun portefeuille avant, il retombait
+    // sur la vue globale. La somme des portefeuilles depasse donc le nombre de
+    // clients, et c'est normal : ce sont deux lectures du meme perimetre, pas
+    // une repartition.
     const parId = new Map<string, number>()
-    let sansCommercial = 0
+    let sansTitulaire = 0
     for (const c of clients) {
-      if (c.commercial_id && idsMembresActifs.has(c.commercial_id)) {
-        parId.set(c.commercial_id, (parId.get(c.commercial_id) ?? 0) + 1)
-      } else {
-        sansCommercial++
-      }
+      const commercial  = c.commercial_id && idsMembresActifs.has(c.commercial_id) ? c.commercial_id : null
+      const responsable = c.responsable_relance_id && idsMembresActifs.has(c.responsable_relance_id) ? c.responsable_relance_id : null
+      if (commercial)  parId.set(commercial,  (parId.get(commercial)  ?? 0) + 1)
+      // Le meme titulaire dans les deux roles ne compte qu'une fois.
+      if (responsable && responsable !== commercial) parId.set(responsable, (parId.get(responsable) ?? 0) + 1)
+      if (!commercial && !responsable) sansTitulaire++
     }
     const liste: Portefeuille[] = membresOrg
       .filter(m => parId.has(m.id))
@@ -583,7 +590,7 @@ export function useDashboard() {
       .sort((a, b) => b.nb - a.nb)
     // « Non attribues » se place apres les vrais portefeuilles : c'est un sujet
     // de travail, pas un residu qu'on releguerait en fin de liste.
-    if (sansCommercial > 0) liste.push({ id: PF_AUCUN, label: 'Non attribués', nb: sansCommercial })
+    if (sansTitulaire > 0) liste.push({ id: PF_AUCUN, label: 'Non attribués', nb: sansTitulaire })
     return liste
   }, [clients, membresOrg, idsMembresActifs])
 
@@ -608,9 +615,12 @@ export function useDashboard() {
     for (const c of clients) {
       // Meme regle que pour les compteurs ci-dessus, sinon le portefeuille
       // « Non attribues » afficherait un nombre que sa liste ne contient pas.
-      const titulaireActif = c.commercial_id && idsMembresActifs.has(c.commercial_id)
-      const proprietaire = titulaireActif ? c.commercial_id! : PF_AUCUN
-      if (proprietaire === filtrePortefeuille) codes.add(c.code_dso)
+      const commercial  = c.commercial_id && idsMembresActifs.has(c.commercial_id) ? c.commercial_id : null
+      const responsable = c.responsable_relance_id && idsMembresActifs.has(c.responsable_relance_id) ? c.responsable_relance_id : null
+      const retenu = (!commercial && !responsable)
+        ? filtrePortefeuille === PF_AUCUN
+        : filtrePortefeuille === commercial || filtrePortefeuille === responsable
+      if (retenu) codes.add(c.code_dso)
     }
     return codes
   }, [clients, filtrePortefeuille, idsMembresActifs])

@@ -181,6 +181,19 @@ export const CHAMPS_CLIENTS: ChampCible[] = [
     aliases: ['commercial', 'responsable commercial', 'commercial responsable', 'vendeur'],
   },
   {
+    // La cle est la COLONNE FINALE, pas un intermediaire : le texte du fichier
+    // y transite, puis useImportClients le remplace par l'identifiant resolu.
+    // Ce champ n'a pas de jumeau texte, contrairement a commercial.
+    cle: 'responsable_relance_id',
+    label: 'Responsable relance',
+    est_pivot: false,
+    requis: false,
+    est_lettrable: false,
+    aliases: ['responsable relance', 'responsable_relance', 'credit manager', 'creditmanager',
+              'responsable recouvrement', 'recouvrement', 'charge de recouvrement'],
+    hint: 'Email de la personne — la seule clé sans ambiguïté',
+  },
+  {
     cle: 'operateur',
     label: 'Opérateur',
     est_pivot: false,

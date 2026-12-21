@@ -149,6 +149,7 @@ export function useComptesClients() {
     code_groupement: string | null
     siret: string | null
     note_client?: string | null
+    responsable_relance_id?: string | null
   }) {
     // Mise à jour locale immédiate — l'UI reflète le changement sans attendre Supabase
     mettreAJourClientLocal(codeDso, opts)

@@ -22,6 +22,7 @@ interface RowCompteClient {
   relance_bloquee_motif: string | null
   relance_bloquee_le: string | null
   relance_bloquee_par: string | null
+  responsable_relance_id: string | null
 }
 
 interface OptsClientLocal {
@@ -34,6 +35,7 @@ interface OptsClientLocal {
   siret?: string | null
   note_client?: string | null
   a_suivre?: boolean
+  responsable_relance_id?: string | null
 }
 
 const COULEURS_MEMBRES = ['#6366F1','#0891B2','#7C3AED','#3BA89F','#C07840','#DC2626','#0D9488']

@@ -108,12 +108,23 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
     setScenarioId(defaut.id)
   }, [scenarios.length, client?.code_dso])
 
-  // Pré-sélectionne le commercial quand on bascule en mode interne
+  // Pré-sélectionne LES DEUX titulaires du compte quand on bascule en mode
+  // interne : le commercial, qui porte la relation, et le responsable relance,
+  // qui pilote le recouvrement. Arbitrage de Clément le 21/12.
+  //
+  // Pré-cochés et non imposés : chacun se décoche au cas par cas. Le choix
+  // inverse — n'en proposer qu'un — obligeait à se souvenir d'ajouter l'autre,
+  // et c'est l'oubli qui coûte, pas le décochage.
+  //
+  // Le dédoublonnage n'est pas cosmétique : la même personne peut tenir les
+  // deux rôles sur un compte, et elle recevrait alors deux fois le même mail.
   useEffect(() => {
     const sc = scenarios.find(s => s.id === scenarioId)
     if (!sc || sc.type !== 'interne') { setOperateursSel([]); return }
-    setOperateursSel(client?.commercial_id ? [client.commercial_id] : [])
-  }, [scenarioId, scenarios, client?.commercial_id])
+    const titulaires = [client?.commercial_id, client?.responsable_relance_id]
+      .filter((id): id is string => Boolean(id))
+    setOperateursSel([...new Set(titulaires)])
+  }, [scenarioId, scenarios, client?.commercial_id, client?.responsable_relance_id])
 
   if (!client) return null
 
@@ -434,6 +445,13 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
                             {[m.prenom, m.nom].filter(Boolean).join(' ')}
                             {m.id === client.commercial_id && (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ background: '#FEF3C7', color: '#D97706' }}>Commercial</span>
+                            )}
+                            {/* Les deux pastilles peuvent s'afficher ensemble :
+                                la même personne tient parfois les deux rôles, et
+                                le cacher laisserait croire à un doublon dans la
+                                liste des destinataires. */}
+                            {m.id === client.responsable_relance_id && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ background: '#E0E7FF', color: '#4F46E5' }}>Relance</span>
                             )}
                           </p>
                           <p className="text-[10px] text-blue-500 truncate">{m.email}</p>

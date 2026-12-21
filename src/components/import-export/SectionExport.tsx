@@ -74,6 +74,7 @@ interface RowClient {
   plateforme: string | null
   code_groupement: string | null
   commercial_id: string | null
+  responsable_relance_id: string | null
   siret: string | null
   relance_auto_active: boolean
   encours_net?: number
@@ -87,6 +88,11 @@ function exporterClientsXlsx(clients: RowClient[], emailParUtilisateur: Map<stri
     'Code client':         c.code_dso,
     'Nom':                 c.nom,
     'Commercial (email)':  emailParUtilisateur.get(c.commercial_id ?? '') ?? '',
+    // Même logique que la colonne au-dessus : l'email est la clé de
+    // l'aller-retour, parce que c'est ce que l'import sait relire sans
+    // ambiguïté. Un nom ne distingue pas deux homonymes, et ce champ-ci n'a
+    // aucun jumeau texte pour rattraper le coup.
+    'Responsable relance (email)': emailParUtilisateur.get(c.responsable_relance_id ?? '') ?? '',
     'Opérateur':           c.operateur ?? '',
     'Plateforme':          c.plateforme ?? '',
     'Code groupement':     c.code_groupement ?? '',
@@ -97,7 +103,7 @@ function exporterClientsXlsx(clients: RowClient[], emailParUtilisateur: Map<stri
   }))
   const ws = XLSX.utils.json_to_sheet(lignes)
   ws['!cols'] = [
-    { wch: 16 }, { wch: 35 }, { wch: 20 }, { wch: 20 },
+    { wch: 16 }, { wch: 35 }, { wch: 20 }, { wch: 28 }, { wch: 20 },
     { wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 20 },
     { wch: 18 }, { wch: 12 },
   ]
@@ -279,7 +285,7 @@ export function SectionExport() {
         fetchAll<RowClient>((from, to) =>
           supabase
             .from('clients')
-            .select('code_dso, nom, commercial, commercial_id, operateur, plateforme, code_groupement, siret, relance_auto_active')
+            .select('code_dso, nom, commercial, commercial_id, responsable_relance_id, operateur, plateforme, code_groupement, siret, relance_auto_active')
             .order('nom')
             .range(from, to)
         ),
@@ -582,7 +588,7 @@ export function SectionExport() {
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="text-[11px] text-gray-500">
                 <p className="font-semibold text-gray-600 mb-1">Colonnes exportées</p>
-                <p>code_dso · nom · commercial · opérateur · plateforme · code_groupement · siret · relance_auto_active · <strong className="text-gray-600">Encours TTC (€)</strong> · <strong className="text-gray-600">Nb pièces</strong></p>
+                <p>code_dso · nom · commercial · <strong className="text-gray-600">responsable relance</strong> · opérateur · plateforme · code_groupement · siret · relance_auto_active · <strong className="text-gray-600">Encours TTC (€)</strong> · <strong className="text-gray-600">Nb pièces</strong></p>
                 <p className="mt-1 text-gray-400">
                   La colonne <span className="font-mono">Relance automatique</span> est exportée en <span className="font-mono">oui</span> / <span className="font-mono">non</span> — modifiable et ré-importable directement.
                 </p>

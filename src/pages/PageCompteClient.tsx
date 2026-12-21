@@ -69,6 +69,11 @@ export function PageCompteClient() {
   const rechercheDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [filtreCommercial, setFiltreCommercial] = useState('')
+  // A QUEL TITRE la personne choisie est rattachee au client. Sans ce
+  // commutateur, l'etiquette « Tous les utilisateurs » deviendrait fausse en
+  // silence des qu'un client porte deux titulaires : la liste n'en montrerait
+  // qu'un sans dire lequel.
+  const [filtreTitre, setFiltreTitre] = useState<'tous' | 'commercial' | 'relance'>('tous')
   const [utilisateurs, setUtilisateurs] = useState<{ id: string; nom: string; prenom: string; role: string }[]>([])
 
   useEffect(() => {
@@ -126,11 +131,20 @@ export function PageCompteClient() {
     const u = utilisateurs.find(x => x.id === filtreCommercial)
     if (!u) return comptes.clients
     const fullName = u.prenom ? `${u.nom} ${u.prenom}` : u.nom
-    return comptes.clients.filter(c =>
+    // Le repli sur le texte ne vaut QUE pour le commercial : lui seul porte un
+    // jumeau texte, herite de la migration 117. Le responsable relance est un
+    // lien et rien d'autre, donc aucune comparaison de nom ici.
+    const estCommercial = (c: CompteClient) =>
       (c.commercial_id && c.commercial_id === u.id) ||
       (!c.commercial_id && (c.commercial === fullName || c.commercial === u.nom))
-    )
-  }, [comptes.clients, filtreCommercial, utilisateurs])
+    const estResponsable = (c: CompteClient) =>
+      c.responsable_relance_id === u.id
+    return comptes.clients.filter(c => {
+      if (filtreTitre === 'commercial') return estCommercial(c)
+      if (filtreTitre === 'relance')    return estResponsable(c)
+      return estCommercial(c) || estResponsable(c)
+    })
+  }, [comptes.clients, filtreCommercial, filtreTitre, utilisateurs])
 
   const alertesSignal = useMemo(
     () => new Map(alertesScore.map(a => [a.code_client, a])),
@@ -427,6 +441,36 @@ export function PageCompteClient() {
               })}
             </select>
             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none text-[10px]">▾</span>
+          </div>
+        )}
+
+        {/* A quel titre. Ne s'affiche qu'une fois quelqu'un choisi : sans
+            personne selectionnee, il ne filtrerait rien et n'ajouterait que du
+            bruit dans la barre. */}
+        {(vue === 'clients' || vue === 'factures') && filtreCommercial && (
+          <div className="flex items-center rounded-lg border border-gray-200 overflow-hidden bg-white">
+            {([
+              ['tous',       'Les deux'],
+              ['commercial', 'Commercial'],
+              ['relance',    'Relance'],
+            ] as const).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setFiltreTitre(v)}
+                title={
+                  v === 'tous' ? 'Clients où cette personne est commercial ou responsable relance'
+                  : v === 'commercial' ? 'Uniquement les clients dont elle est le commercial'
+                  : 'Uniquement les clients dont elle est le responsable relance'
+                }
+                className={`px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                  filtreTitre === v
+                    ? 'bg-ockham-teal-muted text-ockham-teal-dark'
+                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
 

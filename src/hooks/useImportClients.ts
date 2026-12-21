@@ -107,20 +107,30 @@ export function useImportClients() {
     // Le libelle stocke est celui du panneau Options — « Nom Prenom ». L'import
     // ecrivait « Nom » seul, que le selecteur ne sait pas afficher : la donnee
     // etait juste et le champ paraissait vide.
-    interface RowUtil { id: string; prenom: string | null; nom: string; email: string }
+    interface RowUtil { id: string; prenom: string | null; nom: string; email: string; role: string }
     const { data: utilisateursData } = await supabase
       // Comptes desactives exclus : un import ne doit pas rattacher un
       // client a quelqu'un qui n'est plus la (migration 221).
-      .from('utilisateurs').select('id, prenom, nom, email').eq('actif', true)
+      .from('utilisateurs').select('id, prenom, nom, email, role').eq('actif', true)
 
     type Cible = { id: string; libelle: string }
     const parEmail = new Map<string, Cible>()
     const parNom   = new Map<string, Cible | null>()   // null = graphie ambigue
+    // Index separe pour le responsable relance : il ne se choisit que parmi
+    // les admins et les Credit Managers, a l'ecran comme a l'import. Deux
+    // regles differentes pour le meme champ seraient impossibles a expliquer.
+    const respParEmail = new Map<string, Cible>()
+    const respParNom   = new Map<string, Cible | null>()
+    const ROLES_RESPONSABLE = ['admin', 'responsable_poste_client']
 
     for (const u of (utilisateursData as unknown as RowUtil[] | null) ?? []) {
       const libelle = u.prenom ? `${u.nom} ${u.prenom}` : u.nom
       const cible: Cible = { id: u.id, libelle }
-      if (u.email) parEmail.set(u.email.toLowerCase().trim(), cible)
+      const eligibleResp = ROLES_RESPONSABLE.includes(u.role)
+      if (u.email) {
+        parEmail.set(u.email.toLowerCase().trim(), cible)
+        if (eligibleResp) respParEmail.set(u.email.toLowerCase().trim(), cible)
+      }
       const graphies = u.prenom
         ? [u.nom, `${u.nom} ${u.prenom}`, `${u.prenom} ${u.nom}`]
         : [u.nom]
@@ -130,12 +140,22 @@ export function useImportClients() {
         const vu = parNom.get(cle)
         if (vu === undefined) parNom.set(cle, cible)
         else if (vu === null || vu.id !== u.id) parNom.set(cle, null)
+        if (eligibleResp) {
+          const vuR = respParNom.get(cle)
+          if (vuR === undefined) respParNom.set(cle, cible)
+          else if (vuR === null || vuR.id !== u.id) respParNom.set(cle, null)
+        }
       }
     }
 
     function resoudreCommercial(brut: string): Cible | null {
       const cle = brut.toLowerCase().trim()
       return parEmail.get(cle) ?? parNom.get(cle) ?? null
+    }
+
+    function resoudreResponsable(brut: string): Cible | null {
+      const cle = brut.toLowerCase().trim()
+      return respParEmail.get(cle) ?? respParNom.get(cle) ?? null
     }
 
     // Clients déjà en base : récupère code_dso + nom actuel
@@ -154,21 +174,24 @@ export function useImportClients() {
     interface RowClientNom {
       code_dso: string; nom: string
       commercial: string | null; commercial_id: string | null
+      responsable_relance_id: string | null
       siret: string | null
     }
     const nomsExistants: Record<string, string> = {}
     const siretsExistants: Record<string, string | null> = {}
     const commerciauxExistants: Record<string, { commercial: string | null; commercial_id: string | null }> = {}
+    const responsablesExistants: Record<string, string | null> = {}
     for (let i = 0; i < tousLesCodes.length; i += 500) {
       const { data } = await supabase
         .from('clients')
-        .select('code_dso, nom, commercial, commercial_id, siret')
+        .select('code_dso, nom, commercial, commercial_id, responsable_relance_id, siret')
         .in('code_dso', tousLesCodes.slice(i, i + 500))
       const rows = data as unknown as RowClientNom[] | null
       rows?.forEach(r => {
         nomsExistants[r.code_dso] = r.nom
         siretsExistants[r.code_dso] = r.siret
         commerciauxExistants[r.code_dso] = { commercial: r.commercial, commercial_id: r.commercial_id }
+        responsablesExistants[r.code_dso] = r.responsable_relance_id
       })
     }
     const existants = new Set(Object.keys(nomsExistants))
@@ -179,10 +202,31 @@ export function useImportClients() {
     // La colonne Commercial n'est traitee que si elle est mappee. Sinon on ne
     // touche ni au texte ni au lien.
     const aColonneCommercial = mapping.some(m => m.champ_cible === 'commercial')
+    const aColonneResponsable = mapping.some(m => m.champ_cible === 'responsable_relance_id')
     const nonReconnus = new Map<string, number>()
+    const nonReconnusResp = new Map<string, number>()
 
     const lignes_a_inserer = lignesUniques.map(l => {
       const row = appliquerMapping(l, mapping)
+
+      // Le responsable relance se traite AVANT le retour anticipe du
+      // commercial : sans ca, mapper le responsable sans mapper le commercial
+      // laissait le texte brut du fichier dans une colonne uuid.
+      if (aColonneResponsable) {
+        const codeR = (l[colPivot] ?? '').trim()
+        const brutR = row.responsable_relance_id == null ? '' : String(row.responsable_relance_id).trim()
+        const cibleR = brutR ? resoudreResponsable(brutR) : null
+        if (cibleR) {
+          row.responsable_relance_id = cibleR.id
+        } else {
+          // Meme regle que pour le commercial : on REECRIT l'existant plutot
+          // que d'omettre la cle, parce que PostgREST normalise tous les rangs
+          // d'un lot sur l'union des cles et mettrait null sur les autres.
+          if (brutR) nonReconnusResp.set(brutR, (nonReconnusResp.get(brutR) ?? 0) + 1)
+          row.responsable_relance_id = responsablesExistants[codeR] ?? null
+        }
+      }
+
       if (!aColonneCommercial) return row
 
       const code    = (l[colPivot] ?? '').trim()
@@ -209,6 +253,10 @@ export function useImportClients() {
       .map(([valeur, nb]) => ({ valeur, nb }))
       .sort((a, b) => b.nb - a.nb)
 
+    const responsables_non_reconnus = [...nonReconnusResp.entries()]
+      .map(([valeur, nb]) => ({ valeur, nb }))
+      .sort((a, b) => b.nb - a.nb)
+
     const apercu = lignesUniques.slice(0, 10).map(l => {
       const code = (l[colPivot] ?? '').trim()
       return {
@@ -231,6 +279,7 @@ export function useImportClients() {
       sirets_existants: siretsExistants,
       commerciaux_existants: commerciauxExistants,
       commerciaux_non_reconnus,
+      responsables_non_reconnus,
     }
   }
 
