@@ -129,12 +129,24 @@ export function RecapCompteClient({ client }: Props) {
   }
 
   return (
+    // CE CADRE NE DOIT PAS ATTRAPER LES CLICS.
+    //
+    // Il est transparent, mais il s'etend sur toute la hauteur entre la barre
+    // laterale et le panneau Options, et il est pose AU-DESSUS du voile
+    // (z-45 contre z-40). Il interceptait donc tous les clics du milieu de
+    // l'ecran : le voile portait bien un onClick de fermeture, mais plus
+    // aucun clic ne l'atteignait. On croyait a une fermeture non branchee,
+    // alors qu'elle etait seulement hors de portee.
+    //
+    // pointer-events-none le rend traversant, pointer-events-auto rend la
+    // carte elle-meme cliquable — ses liens de facture, son depliage des
+    // payees et son survol continuent de fonctionner.
     <div
-      className="fixed top-0 bottom-0 z-[45] flex items-center justify-center p-5"
+      className="fixed top-0 bottom-0 z-[45] flex items-center justify-center p-5 pointer-events-none"
       style={{ left: 220, right: 380 }}
     >
       <div
-        className="w-[680px] max-h-[72vh] bg-white rounded-2xl flex flex-col overflow-hidden transition-opacity duration-200"
+        className="pointer-events-auto w-[680px] max-h-[72vh] bg-white rounded-2xl flex flex-col overflow-hidden transition-opacity duration-200"
         style={{ opacity: 0.87, boxShadow: '0 8px 32px rgba(14,26,43,0.13), 0 2px 8px rgba(14,26,43,0.06)' }}
         onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.opacity = '0.97' }}
         onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.opacity = '0.87' }}

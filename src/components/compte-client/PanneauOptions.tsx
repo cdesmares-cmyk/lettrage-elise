@@ -337,6 +337,29 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
     el.style.height = Math.min(el.scrollHeight, 160) + 'px'
   }, [noteClient])
 
+  // ECHAP FERME, comme un clic dans le vide. C'est le meme geste pour qui
+  // n'utilise pas la souris : sans lui, la seule sortie au clavier serait de
+  // tabuler jusqu'a la croix en traversant tout le formulaire.
+  //
+  // IL EST POSE ICI, AVANT LE RETOUR ANTICIPE CI-DESSOUS. Place apres, il
+  // n'aurait ete appele que lorsqu'un client existe : React exige le meme
+  // nombre de hooks a chaque rendu, et l'ouverture du panneau aurait fini par
+  // lever « rendered fewer hooks than expected ».
+  //
+  // Le rappel s'ouvre PAR-DESSUS ce panneau. Sans ce garde, une seule touche
+  // fermerait les deux a la fois : on perdrait le panneau en voulant
+  // seulement renoncer au rappel.
+  //
+  // La fermeture est celle de la croix et d'Annuler, donc elle abandonne les
+  // modifications non enregistrees exactement comme elles le font deja.
+  useEffect(() => {
+    function surTouche(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !showRappel && !formSuspension) fermerEtReset()
+    }
+    document.addEventListener('keydown', surTouche)
+    return () => document.removeEventListener('keydown', surTouche)
+  })
+
   if (!client) return null
 
   // Le motif est OBLIGATOIRE. Un compte suspendu sans explication est
@@ -386,6 +409,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
   }
 
   function fermerEtReset() { setOnglet('infos'); onFermer() }
+
 
   async function handleSauvegarder() {
     setEnregistrement(true)
