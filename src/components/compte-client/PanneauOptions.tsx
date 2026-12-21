@@ -475,9 +475,13 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40" onClick={fermerEtReset} />
+      {/* Meme voile que la fenetre de relance, et pour la meme raison : le fond
+          s'assombrit d'abord, donc le tiroir a ou se poser quand il arrive.
+          Le tiroir, lui, glisse depuis le bord droit — voir animate-tiroir,
+          qui explique pourquoi il ne depasse pas comme une fenetre centree. */}
+      <div className="animate-voile fixed inset-0 bg-black/30 backdrop-blur-sm z-40" onClick={fermerEtReset} />
       <RecapCompteClient client={client} />
-      <div className="fixed top-0 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-50 flex flex-col">
+      <div className="animate-tiroir fixed top-0 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-50 flex flex-col">
 
         {/* En-tête client */}
         <div className="flex items-start justify-between px-5 py-4 bg-ockham-navy">

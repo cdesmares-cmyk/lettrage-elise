@@ -82,6 +82,32 @@
   animation-delay: 0.04s;
 }
 
+/* OUVERTURE D'UN TIROIR LATERAL — il glisse depuis son bord.
+ *
+ * PAS LE MEME MOUVEMENT QUE LA FENETRE, et ce n'est pas une inconsistance.
+ * Le depassement de animate-fenetre fait passer la boite par 103 % de sa
+ * taille avant de se poser. Applique ici, il pousserait le tiroir QUELQUES
+ * PIXELS AU-DELA de sa position finale — donc vers la gauche, puisqu'il est
+ * ancre au bord droit — et un filet de voile apparaitrait un instant entre
+ * le tiroir et le bord de l'ecran. Un objet ancre ne peut pas depasser.
+ *
+ * La courbe donne donc son poids autrement : tres rapide au depart, long
+ * freinage, sans jamais depasser. C'est la courbe des feuilles mobiles, et
+ * elle existe exactement pour ce cas.
+ *
+ * backwards et non both, pour la raison ecrite sur animate-fenetre : un
+ * transform retenu ferait de ce tiroir le referent de ses descendants en
+ * position: fixed.
+ */
+@keyframes tiroir-entre {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+.animate-tiroir {
+  animation: tiroir-entre 0.32s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation-delay: 0.04s;
+}
+
 /* DEPLIAGE D'UNE LIGNE CLIENT — le panneau se deroule au lieu d'apparaitre.
  *
  * grid-template-rows 0fr -> 1fr anime la hauteur SANS qu'on ait a deviner un
