@@ -33,6 +33,55 @@
   animation: slide-up 0.18s ease-out both;
 }
 
+/* OUVERTURE D'UNE FENETRE — elle enfle legerement avant de se poser.
+ *
+ * La courbe depasse 1 : la boite passe par 103 % avant de revenir a sa taille.
+ * C'est ce depassement, et lui seul, qui la fait lire comme un objet pose
+ * devant soi plutot qu'une image affichee. animate-slide-up, qui sert deja
+ * ailleurs, monte de 98 % a 100 % sans jamais depasser : le mouvement est
+ * correct mais plat.
+ *
+ * ELLE NE JOUE QU'A L'OUVERTURE. La fenetre est demontee a la fermeture, donc
+ * rien ne se joue en partant — et c'est voulu : une boite qui rebondit en
+ * s'en allant donne l'impression de resister, et surtout refermer ne doit
+ * jamais faire attendre.
+ *
+ * LE VOILE PRECEDE LA BOITE d'un souffle : le fond s'assombrit d'abord, donc
+ * la boite a ou atterrir quand elle arrive. Sans ce decalage les deux
+ * surgissent ensemble et l'oeil ne sait pas lequel regarder.
+ */
+@keyframes voile-entre {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-voile {
+  animation: voile-entre 0.18s ease-out backwards;
+}
+
+@keyframes fenetre-enfle {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+/* backwards ET NON both — ce n'est pas un detail de style.
+ *
+ * `both` retient la derniere image apres la fin : la fenetre garderait donc
+ * `transform: scale(1)` applique pour toujours. Or un element transforme
+ * devient le REFERENT de tous ses descendants en position: fixed. L'infobulle
+ * de commentaire de ce modal est posee en fixed a des coordonnees d'ecran :
+ * elle se serait retrouvee decalee de toute la position du modal, en
+ * permanence, et le defaut n'aurait eu aucun rapport visible avec une
+ * animation d'ouverture.
+ *
+ * `backwards` applique la premiere image pendant le delai — ce qui evite que
+ * la fenetre clignote a sa taille normale pendant 40 ms — puis rend la main :
+ * plus aucun transform une fois l'animation finie. L'image d'arrivee est de
+ * toute facon identique a l'etat naturel, donc le passage ne se voit pas.
+ */
+.animate-fenetre {
+  animation: fenetre-enfle 0.34s cubic-bezier(0.22, 1.32, 0.4, 1) backwards;
+  animation-delay: 0.04s;
+}
+
 /* DEPLIAGE D'UNE LIGNE CLIENT — le panneau se deroule au lieu d'apparaitre.
  *
  * grid-template-rows 0fr -> 1fr anime la hauteur SANS qu'on ait a deviner un
