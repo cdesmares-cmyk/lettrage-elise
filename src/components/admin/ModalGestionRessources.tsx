@@ -14,6 +14,8 @@ interface Utilisateur {
   nom: string
   initiales: string
   role: Role
+  actif: boolean
+  desactive_le: string | null
 }
 
 const LABELS_ROLE: Record<Role, string> = {
@@ -87,6 +89,10 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
   const { utilisateur, profil } = useAuth()
   const [users, setUsers] = useState<Utilisateur[]>([])
   const [filtre, setFiltre] = useState<Role | 'all'>('all')
+  // La liste montre les comptes actifs, ou bien les desactives, jamais les
+  // deux. Un ecran qui les melange obligerait a lire un badge avant chaque
+  // geste ; separe, la question ne se pose plus.
+  const [vueDesactives, setVueDesactives] = useState(false)
   const [filtreOuvert, setFiltreOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -107,9 +113,12 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
     if (!profil?.organisation_id) return
     const { data } = await supabase
       .from('utilisateurs')
-      .select('id, email, prenom, nom, initiales, role')
+      .select('id, email, prenom, nom, initiales, role, actif, desactive_le')
       .eq('organisation_id', profil.organisation_id)
       .order('nom')
+    // Les deux populations sont chargees ensemble et separees a l'affichage :
+    // une seule requete, et le compteur de l'onglet « Desactives » est juste
+    // sans second aller-retour.
     setUsers((data as unknown as Utilisateur[]) ?? [])
   }, [profil?.organisation_id])
 
@@ -160,16 +169,33 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function handleSupprimer() {
+  // Desactiver, et non supprimer. La suppression dure n'existe plus : elle
+  // echouait des que la personne etait commercial d'un client, et elle faisait
+  // mentir l'historique en reattribuant ses relances. Voir migration 221.
+  async function handleDesactiver() {
     if (!selectedId) return
     setChargement(true)
     try {
-      await callAdminUsers({ action: 'delete', user_id: selectedId })
-      toast.success('Utilisateur supprimé')
+      await callAdminUsers({ action: 'deactivate', user_id: selectedId })
+      toast.success('Accès désactivé')
       fermerEdition()
       await charger()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erreur suppression')
+      toast.error(err instanceof Error ? err.message : 'Erreur désactivation')
+    } finally {
+      setChargement(false)
+    }
+  }
+
+  async function handleReactiver(userId: string) {
+    setChargement(true)
+    try {
+      await callAdminUsers({ action: 'reactivate', user_id: userId })
+      toast.success('Accès rétabli')
+      fermerEdition()
+      await charger()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erreur réactivation')
     } finally {
       setChargement(false)
     }
@@ -206,19 +232,26 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const usersAffiches = users.filter(u => {
+  // actif !== false et non !actif : une ligne chargee avant la migration, ou
+  // par un cache, aurait actif a undefined — elle doit rester visible.
+  const usersPortee = users.filter(u => vueDesactives ? u.actif === false : u.actif !== false)
+  const nbDesactives = users.filter(u => u.actif === false).length
+
+  const usersAffiches = usersPortee.filter(u => {
     const matchRole = filtre === 'all' || u.role === filtre
     const q = recherche.toLowerCase()
     const matchSearch = !q || u.prenom.toLowerCase().includes(q) || u.nom.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
     return matchRole && matchSearch
   })
 
+  // Les compteurs du menu de roles comptent DANS la portee courante, sinon ils
+  // annonceraient trois commerciaux sur un ecran qui n'en montre aucun.
   const comptesParRole: Record<Role | 'all', number> = {
-    all: users.length,
-    admin: users.filter(u => u.role === 'admin').length,
-    responsable_poste_client: users.filter(u => u.role === 'responsable_poste_client').length,
-    commercial: users.filter(u => u.role === 'commercial').length,
-    externe: users.filter(u => u.role === 'externe').length,
+    all: usersPortee.length,
+    admin: usersPortee.filter(u => u.role === 'admin').length,
+    responsable_poste_client: usersPortee.filter(u => u.role === 'responsable_poste_client').length,
+    commercial: usersPortee.filter(u => u.role === 'commercial').length,
+    externe: usersPortee.filter(u => u.role === 'externe').length,
   }
 
   const selectedUser = users.find(u => u.id === selectedId)
@@ -265,6 +298,27 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        {/* Portée : actifs ou désactivés.
+            Un bouton plutôt qu'une entrée de plus dans le menu des rôles : ce
+            n'est pas un rôle, c'est une autre population. Il ne s'affiche que
+            s'il y a quelque chose à y voir — une organisation qui n'a jamais
+            désactivé personne n'a pas besoin de connaître la notion. */}
+        {(nbDesactives > 0 || vueDesactives) && (
+          <button
+            onClick={() => { setVueDesactives(v => !v); setSelectedId(null); setEditOuvert(false); setConfirmDelete(false) }}
+            title={vueDesactives ? 'Revenir aux comptes actifs' : 'Voir les comptes désactivés'}
+            className={`flex items-center gap-2 px-3 h-8 rounded-lg border text-[12.5px] font-medium transition-colors ${
+              vueDesactives
+                ? 'border-slate-400 text-slate-700 bg-slate-100'
+                : 'border-gray-200 text-gray-600 bg-white hover:border-gray-300'
+            }`}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><line x1="7" y1="17" x2="17" y2="7"/></svg>
+            {vueDesactives ? 'Comptes actifs' : 'Désactivés'}
+            {!vueDesactives && <span className="text-[11px] font-semibold text-gray-400">{nbDesactives}</span>}
+          </button>
+        )}
+
         {/* Recherche */}
         <div className="relative flex-1">
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -294,7 +348,7 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
 
       {/* Compteur */}
       <div className="px-5 py-1.5 text-[11.5px] text-gray-400 border-b border-gray-100">
-        <strong className="text-gray-600">{usersAffiches.length}</strong> utilisateur{usersAffiches.length !== 1 ? 's' : ''}
+        <strong className="text-gray-600">{usersAffiches.length}</strong> {vueDesactives ? 'compte' : 'utilisateur'}{usersAffiches.length !== 1 ? 's' : ''}{vueDesactives ? ' désactivé' + (usersAffiches.length !== 1 ? 's' : '') : ''}
         {selectedId && !editOuvert && <span className="ml-2 text-ockham-teal font-medium">· Cliquez sur Modifier pour éditer</span>}
       </div>
 
@@ -335,7 +389,16 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
                     {u.id === utilisateur?.id && <span className="ml-2 text-[9px] font-bold text-ockham-teal bg-ockham-teal/10 px-1.5 py-0.5 rounded">vous</span>}
                   </td>
                   <td className="px-3 py-2.5 text-[13px] font-semibold text-gray-800 truncate">{u.nom || <span className="text-gray-300 font-normal italic">—</span>}</td>
-                  <td className="px-3 py-2.5 text-[12px] text-gray-500 truncate">{u.email}</td>
+                  <td className="px-3 py-2.5 text-[12px] text-gray-500 truncate">
+                    {u.email}
+                    {/* La date répond à la seule question qu'on se pose en
+                        ouvrant cette vue : depuis quand ? */}
+                    {u.actif === false && u.desactive_le && (
+                      <span className="block text-[10.5px] text-gray-400">
+                        désactivé le {new Date(u.desactive_le).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2.5">
                     <span className={`inline-flex items-center gap-1.5 text-[10.5px] font-semibold px-2.5 py-1 rounded-full ${BADGE_ROLE[u.role]}`}>
                       <IcRole role={u.role} />
@@ -407,11 +470,19 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
                               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                               Renvoyer le mot de passe
                             </button>
-                            {confirmDelete ? (
+                            {selectedUser?.actif === false ? (
+                              /* Dans la vue « Désactivés », le seul geste est
+                                 de rendre l'accès. */
+                              <button onClick={() => handleReactiver(selectedUser.id)} disabled={chargement}
+                                className="text-xs font-semibold text-ockham-teal border border-ockham-teal/30 bg-ockham-teal-muted hover:bg-ockham-teal/15 px-3.5 py-1.5 rounded-lg disabled:opacity-50 transition-colors flex items-center gap-1.5">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/></svg>
+                                Réactiver l'accès
+                              </button>
+                            ) : confirmDelete ? (
                               <>
-                                <button onClick={handleSupprimer} disabled={chargement}
+                                <button onClick={handleDesactiver} disabled={chargement}
                                   className="text-xs font-bold text-white bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-lg disabled:opacity-50 transition-colors">
-                                  Confirmer la suppression
+                                  Confirmer la désactivation
                                 </button>
                                 <button onClick={() => setConfirmDelete(false)}
                                   className="text-xs text-gray-500 border border-gray-200 px-3 py-1.5 rounded-lg transition-colors">
@@ -421,8 +492,8 @@ export function ModalGestionRessources({ onClose }: { onClose: () => void }) {
                             ) : (
                               <button onClick={() => setConfirmDelete(true)}
                                 className="text-xs font-semibold text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-                                Supprimer
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><line x1="7" y1="17" x2="17" y2="7"/></svg>
+                                Désactiver l'accès
                               </button>
                             )}
                           </div>

@@ -197,6 +197,8 @@ Deno.serve(async (req: Request) => {
         .select('email')
         .eq('organisation_id', orgId)
         .eq('recoit_digest_alertes', true)
+        // Un compte desactive ne recoit plus rien (migration 221).
+        .eq('actif', true)
 
       const emails = ((users ?? []) as { email: string }[]).map(u => u.email)
 

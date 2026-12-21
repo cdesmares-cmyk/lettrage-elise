@@ -42,10 +42,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: caller } = await supabaseAdmin
       .from('utilisateurs')
-      .select('role, organisation_id, prenom, nom')
+      .select('role, organisation_id, prenom, nom, actif')
       .eq('id', user.id)
       .single()
     if (!caller || !['admin', 'superadmin'].includes(caller.role)) return json({ error: 'Accès réservé à l\'administrateur' }, 403)
+    // Un admin desactive garde un jeton valide jusqu'a son expiration. Sans ce
+    // test, il pourrait se reactiver lui-meme pendant cette fenetre.
+    if (caller.actif === false) return json({ error: 'Compte désactivé' }, 403)
 
     const body = await req.json()
     const { action } = body
@@ -140,24 +143,78 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true })
     }
 
-    if (action === 'delete') {
+    // ── Desactivation / reactivation ─────────────────────────────────────
+    //
+    // La suppression dure a disparu, et ce n'est pas un oubli.
+    //
+    // Elle ne pouvait de toute facon pas aboutir : clients.commercial_id
+    // reference utilisateurs(id) sans ON DELETE, donc en NO ACTION. Effacer
+    // quelqu'un affecte a au moins un client echouait sur une violation de cle
+    // etrangere, et l'admin lisait « Erreur suppression profil » sans savoir
+    // pourquoi. Le contournement d'alors — reattribuer les relances a l'admin
+    // qui supprime — faisait pire : le journal attribuait a celui-ci des
+    // relances qu'il n'avait jamais envoyees.
+    //
+    // Garder une action destructrice injoignable depuis l'interface serait du
+    // code mort dangereux, du meme genre que resetComplet, retire au lot 4 du
+    // 12 decembre. L'effacement definitif d'un compte devient donc un geste
+    // delibere en base, pas un bouton.
+    //
+    // LE DRAPEAU EN BASE NE BLOQUE RIEN PAR LUI-MEME. Un jeton deja emis reste
+    // valide jusqu'a une heure. Le bannissement Auth ci-dessous est ce qui
+    // ferme reellement la porte ; le front ferme en plus la session ouverte
+    // des qu'il lit actif = false.
+    if (action === 'deactivate' || action === 'reactivate') {
       const { user_id } = body
       if (!user_id) return json({ error: 'user_id requis' }, 400)
-      if (user_id === user.id) return json({ error: 'Impossible de supprimer son propre compte' }, 400)
+      const desactiver = action === 'deactivate'
+      if (desactiver && user_id === user.id)
+        return json({ error: 'Impossible de desactiver son propre compte' }, 400)
+
       const { data: target } = await supabaseAdmin
         .from('utilisateurs')
-        .select('organisation_id')
+        .select('organisation_id, actif')
         .eq('id', user_id)
         .single()
       if (!target || target.organisation_id !== caller.organisation_id)
         return json({ error: 'Utilisateur introuvable' }, 404)
-      // Réattribuer les relances créées par cet utilisateur à l'admin appelant
-      // (relances.operateur_id → utilisateurs(id) ON DELETE RESTRICT bloquerait sinon)
-      await supabaseAdmin.from('relances').update({ operateur_id: user.id }).eq('operateur_id', user_id)
-      const { error: delUtilError } = await supabaseAdmin.from('utilisateurs').delete().eq('id', user_id)
-      if (delUtilError) return json({ error: `Erreur suppression profil : ${delUtilError.message}` }, 500)
-      const { error } = await supabaseAdmin.auth.admin.deleteUser(user_id)
-      if (error) return json({ error: error.message }, 400)
+      if (target.actif === !desactiver)
+        return json({ error: desactiver ? 'Ce compte est deja desactive' : 'Ce compte est deja actif' }, 400)
+
+      // L'ordre compte : on bannit AVANT d'ecrire le drapeau. Si le
+      // bannissement echoue, rien n'a bouge et l'admin voit l'erreur. Dans
+      // l'autre sens, on afficherait un compte desactive qui peut encore se
+      // connecter — le pire des deux etats.
+      //
+      // 876000h = 100 ans. L'API Auth n'offre pas de bannissement perpetuel,
+      // seulement une duree ; 'none' est ce qui le leve.
+      const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(
+        user_id,
+        { ban_duration: desactiver ? '876000h' : 'none' },
+      )
+      if (banError) return json({ error: `Erreur sur le compte d'acces : ${banError.message}` }, 400)
+
+      const { error: flagError } = await supabaseAdmin
+        .from('utilisateurs')
+        .update({
+          actif:         !desactiver,
+          desactive_le:  desactiver ? new Date().toISOString() : null,
+          desactive_par: desactiver ? user.id : null,
+        } as never)
+        .eq('id', user_id)
+        .eq('organisation_id', caller.organisation_id)
+      // Le drapeau a echoue alors que le bannissement a reussi : on le leve
+      // pour ne pas laisser un compte banni que rien n'affiche comme tel.
+      if (flagError) {
+        await supabaseAdmin.auth.admin.updateUserById(user_id, {
+          ban_duration: desactiver ? 'none' : '876000h',
+        })
+        return json({ error: flagError.message }, 400)
+      }
+
+      // Le journal est ecrit par le declencheur tr_journal_utilisateur_actif
+      // (migration 221), pas ici : il doit tracer le geste quel que soit le
+      // chemin emprunte, y compris un UPDATE direct en console.
       return json({ ok: true })
     }
 

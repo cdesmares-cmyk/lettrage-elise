@@ -158,12 +158,16 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
   const [formSuspension, setFormSuspension] = useState(false)
   const [motifSuspension, setMotifSuspension] = useState('')
   const [suspensionEnCours, setSuspensionEnCours] = useState(false)
-  const [commerciauxData, setCommerciauxData] = useState<{ id: string; nom: string; prenom: string }[]>([])
+  const [commerciauxData, setCommerciauxData] = useState<{ id: string; nom: string; prenom: string; actif: boolean | null }[]>([])
   const { valeurs: plateformes, ajouter: ajouterPlateforme } = useRefValeurs('plateforme')
 
   const chargerCommerciaux = useCallback(async () => {
-    const { data } = await supabase.from('utilisateurs').select('id, prenom, nom').neq('role', 'externe').order('nom')
-    setCommerciauxData((data as unknown as { id: string; nom: string; prenom: string }[] | null)?.filter(u => u.nom) ?? [])
+    // Les comptes desactives sont charges AVEC les autres, volontairement :
+    // le libelle affiche se resout contre cette liste, et sans eux une fiche
+    // affectee a un partant afficherait un champ vide. Le tri entre proposes
+    // et non proposes se fait plus bas, a l'affichage.
+    const { data } = await supabase.from('utilisateurs').select('id, prenom, nom, actif').neq('role', 'externe').order('nom')
+    setCommerciauxData((data as unknown as { id: string; nom: string; prenom: string; actif: boolean | null }[] | null)?.filter(u => u.nom) ?? [])
   }, [])
 
   useEffect(() => { chargerCommerciaux() }, [chargerCommerciaux])
@@ -188,6 +192,21 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
     if (u) return u.prenom ? `${u.nom} ${u.prenom}` : u.nom
     return commercial
   }, [commercialId, commercial, commerciauxData])
+
+  // UN COMPTE DESACTIVE SORT DE LA LISTE, SAUF s'il est celui deja affecte a
+  // ce client. Le retirer dans ce cas-la viderait le <select> — qui est natif,
+  // donc n'affiche rien quand sa valeur ne figure pas parmi ses options — sur
+  // une fiche qui porte pourtant bien une affectation. L'admin croirait le
+  // client non attribue, et le prochain enregistrement aurait l'air de
+  // l'effacer.
+  //
+  // Il reste donc visible, suffixe « (inactif) » : c'est une invitation a
+  // reattribuer, pas un choix qu'on propose a nouveau.
+  const commerciauxProposes = useMemo(
+    () => commerciauxData.filter(u => u.actif !== false || u.id === commercialId),
+    [commerciauxData, commercialId],
+  )
+  const nomComplet = (u: { nom: string; prenom: string }) => u.prenom ? `${u.nom} ${u.prenom}` : u.nom
   const [operateur, setOperateur]     = useState('')
   const [plateforme, setPlateforme]   = useState('')
   const [groupement, setGroupement]   = useState('')
@@ -886,7 +905,8 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
                 const match = commerciauxData.find(u => (u.prenom ? `${u.nom} ${u.prenom}` : u.nom) === name)
                 setCommercialId(match?.id ?? null)
               }}
-              options={commerciauxData.map(u => u.prenom ? `${u.nom} ${u.prenom}` : u.nom)}
+              options={commerciauxProposes.map(nomComplet)}
+              labels={commerciauxProposes.map(u => u.actif === false ? `${nomComplet(u)} (inactif)` : nomComplet(u))}
             />
 
             {/* Rappel personnel */}

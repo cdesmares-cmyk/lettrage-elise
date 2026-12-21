@@ -54,7 +54,16 @@ export function PageConnexion() {
   const [email, setEmail]           = useState('')
   const [motDePasse, setMotDePasse] = useState('')
   const [chargement, setChargement] = useState(false)
-  const [erreur, setErreur]         = useState<string | null>(null)
+  // Un compte desactive est deconnecte par AuthContext, qui renvoie ici avec
+  // ce parametre. Sans message, la personne se retrouverait sur l'ecran de
+  // connexion sans comprendre pourquoi et reessaierait en boucle : le
+  // bannissement Auth repond « Invalid login credentials », ce qui ressemble a
+  // un mot de passe oublie.
+  const [erreur, setErreur]         = useState<string | null>(
+    new URLSearchParams(window.location.search).get('compte') === 'desactive'
+      ? "Votre accès a été désactivé. Contactez l'administrateur de votre organisation."
+      : null,
+  )
   const [modeReset, setModeReset]   = useState(false)
   const [resetEnvoye, setResetEnvoye] = useState(false)
 

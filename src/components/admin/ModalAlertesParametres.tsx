@@ -44,6 +44,9 @@ export function ModalAlertesParametres({ onClose }: Props) {
       .from('utilisateurs')
       .select('id, email, role, recoit_digest_alertes, notif_bodacc, notif_import')
       .eq('organisation_id', profil.organisation_id)
+      // Comptes desactives exclus : ils ne recoivent plus rien, les proposer
+      // ici laisserait croire le contraire (migration 221).
+      .eq('actif', true)
       .then(({ data }) => { if (data) setUsers(data as UserRow[]) })
   }, [profil?.organisation_id])
 

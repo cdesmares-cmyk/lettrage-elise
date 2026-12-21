@@ -73,14 +73,34 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
     // quelle relation future entre ces deux tables.
     const { data, error } = await supabase
       .from('utilisateurs')
-      .select('role, organisation_id, prenom, nom, initiales, organisations!utilisateurs_organisation_id_fkey(nom, code_org)')
+      .select('role, organisation_id, prenom, nom, initiales, actif, organisations!utilisateurs_organisation_id_fkey(nom, code_org)')
       .eq('id', userId)
       .single()
     // Signalee, jamais avalee : c'est ce silence qui a rendu la panne
     // invisible, le profil vide ne se manifestant que par des ecrans
     // incomplets.
     if (error) console.warn('[Ockham] chargement du profil impossible :', error.message, error)
-    const d = data as { role: string; organisation_id: string; prenom: string; nom: string; initiales: string; organisations: { nom: string; code_org: string | null } | null } | null
+    const d = data as { role: string; organisation_id: string; prenom: string; nom: string; initiales: string; actif: boolean | null; organisations: { nom: string; code_org: string | null } | null } | null
+
+    // COMPTE DESACTIVE : on ferme la session sur-le-champ.
+    //
+    // Le bannissement Auth pose par l'Edge Function empeche d'obtenir un
+    // NOUVEAU jeton, mais il ne revoque pas celui qui circule deja : la
+    // personne desactivee pendant qu'elle travaille garderait l'application
+    // ouverte jusqu'a une heure. Ce test est la seconde porte.
+    //
+    // Il est volontairement place AVANT le reste du chargement : inutile
+    // d'aller chercher les structures d'un compte qu'on s'apprete a fermer.
+    //
+    // actif === false et non !actif : un profil illisible renvoie d, donc
+    // actif, a null, et une panne de lecture ne doit pas deconnecter tout le
+    // monde.
+    if (d?.actif === false) {
+      await supabase.auth.signOut()
+      setProfil(null)
+      window.location.href = '/connexion?compte=desactive'
+      return
+    }
 
     // Les structures dont le compte est membre. Vide pour un compte
     // mono-structure — c'est le cas des 22 comptes existants, qui gardent donc

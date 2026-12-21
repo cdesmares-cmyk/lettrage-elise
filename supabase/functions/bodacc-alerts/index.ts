@@ -285,6 +285,8 @@ Deno.serve(async (req: Request) => {
       .select('organisation_id, email')
       .in('role', ['admin', 'responsable_poste_client'])
       .eq('notif_bodacc', true)
+      // Un compte desactive ne recoit plus rien (migration 221).
+      .eq('actif', true)
 
     const orgsAvecDest: Record<string, string[]> = {}
     for (const u of (destRows as { organisation_id: string; email: string }[] | null) ?? []) {

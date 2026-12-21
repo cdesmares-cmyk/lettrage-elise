@@ -204,6 +204,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
     const { data } = await supabase
       .from('utilisateurs')
       .select('id, nom, prenom, email, role')
+      // Comptes desactives exclus : membresOrg alimente les mentions et les
+      // destinataires d'une relance interne (migration 221).
+      .eq('actif', true)
       .order('nom', { ascending: true })
     const membres: MembreOrg[] = ((data ?? []) as { id: string; nom: string; prenom: string | null; email: string; role: string }[])
       .filter(u => u.role !== 'externe')

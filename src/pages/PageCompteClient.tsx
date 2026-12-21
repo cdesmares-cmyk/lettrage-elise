@@ -76,6 +76,8 @@ export function PageCompteClient() {
       .from('utilisateurs')
       .select('id, prenom, nom, role')
       .not('role', 'in', '(externe,superadmin)')
+      // Comptes desactives exclus de la liste de choix (migration 221).
+      .eq('actif', true)
       .order('nom')
       .then(({ data }) => {
         setUtilisateurs((data as { id: string; prenom: string; nom: string; role: string }[] | null) ?? [])

@@ -25,3 +25,29 @@
 # rejetterait l'appel avant meme d'atteindre ce controle.
 [functions.relance-auto]
 verify_jwt = false
+
+# ── Verifie le 2026-12-18, avant le deploiement du soft delete ──────────────
+#
+# Ces deux fonctions sont appelees par le PLANIFICATEUR, pas par un navigateur.
+# Controle fait en lisant leur code : la premiere instruction de chacune, avant
+# toute lecture de donnees, est
+#
+#   if (!CRON_SECRET || req.headers.get('x-cron-secret') !== CRON_SECRET) ...
+#
+# Elles sont donc dans la situation exacte de relance-auto le 24 septembre :
+# un deploiement sans ce reglage reactiverait la verification de jeton de la
+# plateforme, qui rejetterait l'appel du planificateur AVANT ce controle. Le
+# digest quotidien et les alertes BODACC s'arreteraient sans aucune erreur
+# visible — c'est la panne silencieuse, celle qu'on ne decouvre qu'en
+# s'etonnant de ne plus rien recevoir.
+[functions.score-digest]
+verify_jwt = false
+
+[functions.bodacc-alerts]
+verify_jwt = false
+
+# admin-users, a l'inverse, est appelee DEPUIS LE NAVIGATEUR par
+# supabase.functions.invoke, qui joint le jeton de la session. La verification
+# de jeton par defaut est donc correcte pour elle, et elle doit le rester : la
+# fonction relit elle-meme ce jeton pour identifier l'appelant et verifier son
+# role. Elle n'est volontairement pas declaree ici — le defaut est le bon.

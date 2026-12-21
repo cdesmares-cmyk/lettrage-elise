@@ -552,12 +552,26 @@ export function useDashboard() {
   // au milieu de chiffres cadres finit toujours par etre lu de travers.
   const PF_AUCUN = 'aucun'
 
+  // Les titulaires de portefeuille possibles. Hisse hors des deux useMemo qui
+  // s'en servent : le compteur et la liste doivent appliquer la meme regle,
+  // sinon « Non attribues » annonce un nombre que sa liste ne contient pas.
+  const idsMembresActifs = useMemo(() => new Set(membresOrg.map(m => m.id)), [membresOrg])
+
   const portefeuilles = useMemo<Portefeuille[]>(() => {
+    // membresOrg ne contient plus que les comptes actifs (migration 221).
+    // Un client dont le commercial a ete desactive n'a donc plus de
+    // portefeuille d'accueil : sans ce rattrapage il sortirait de TOUS les
+    // portefeuilles sans sortir du total, et personne ne le verrait plus.
+    // Il rejoint « Non attribues », qui est deja decrit ici comme un sujet de
+    // travail et non comme un residu — c'est exactement ce qu'il est devenu.
     const parId = new Map<string, number>()
     let sansCommercial = 0
     for (const c of clients) {
-      if (c.commercial_id) parId.set(c.commercial_id, (parId.get(c.commercial_id) ?? 0) + 1)
-      else sansCommercial++
+      if (c.commercial_id && idsMembresActifs.has(c.commercial_id)) {
+        parId.set(c.commercial_id, (parId.get(c.commercial_id) ?? 0) + 1)
+      } else {
+        sansCommercial++
+      }
     }
     const liste: Portefeuille[] = membresOrg
       .filter(m => parId.has(m.id))
@@ -571,7 +585,7 @@ export function useDashboard() {
     // de travail, pas un residu qu'on releguerait en fin de liste.
     if (sansCommercial > 0) liste.push({ id: PF_AUCUN, label: 'Non attribués', nb: sansCommercial })
     return liste
-  }, [clients, membresOrg])
+  }, [clients, membresOrg, idsMembresActifs])
 
   // Par defaut, chacun ouvre sur SON portefeuille. Sans ce reglage, la
   // fonctionnalite reste un filtre qu'on pense a utiliser ; avec lui, elle
@@ -592,11 +606,14 @@ export function useDashboard() {
     if (!filtrePortefeuille) return null
     const codes = new Set<string>()
     for (const c of clients) {
-      const proprietaire = c.commercial_id ?? PF_AUCUN
+      // Meme regle que pour les compteurs ci-dessus, sinon le portefeuille
+      // « Non attribues » afficherait un nombre que sa liste ne contient pas.
+      const titulaireActif = c.commercial_id && idsMembresActifs.has(c.commercial_id)
+      const proprietaire = titulaireActif ? c.commercial_id! : PF_AUCUN
       if (proprietaire === filtrePortefeuille) codes.add(c.code_dso)
     }
     return codes
-  }, [clients, filtrePortefeuille])
+  }, [clients, filtrePortefeuille, idsMembresActifs])
 
   const facsAnalyse = useMemo(
     () => codesPortefeuille ? facsFiltrees.filter(f => codesPortefeuille.has(f.code_client)) : facsFiltrees,

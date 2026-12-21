@@ -109,7 +109,9 @@ export function useImportClients() {
     // etait juste et le champ paraissait vide.
     interface RowUtil { id: string; prenom: string | null; nom: string; email: string }
     const { data: utilisateursData } = await supabase
-      .from('utilisateurs').select('id, prenom, nom, email')
+      // Comptes desactives exclus : un import ne doit pas rattacher un
+      // client a quelqu'un qui n'est plus la (migration 221).
+      .from('utilisateurs').select('id, prenom, nom, email').eq('actif', true)
 
     type Cible = { id: string; libelle: string }
     const parEmail = new Map<string, Cible>()

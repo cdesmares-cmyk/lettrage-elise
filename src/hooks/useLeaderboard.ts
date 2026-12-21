@@ -52,6 +52,10 @@ export function useLeaderboard(relances: Relance[]) {
     supabase
       .from('utilisateurs')
       .select('id, initiales, email')
+      // Comptes desactives exclus : le classement du mois ne range que les
+      // personnes en poste (migration 221). Leurs relances passees restent
+      // en base, elles ne sont simplement plus classees.
+      .eq('actif', true)
       .then(({ data }) => {
         setOperateurs((data ?? []) as Operateur[])
       })
