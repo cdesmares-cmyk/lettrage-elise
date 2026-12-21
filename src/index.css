@@ -82,6 +82,35 @@
   animation-delay: 0.04s;
 }
 
+/* ARRIVEE SUR UNE ENTREE DU MENU — seule l'icone bouge.
+ *
+ * Une premiere version faisait GLISSER le fond de l'entree active d'une
+ * entree a l'autre. Ca ne tenait pas : le trajet traversait jusqu'a cinq
+ * entrees sans rapport, un trait et un titre de groupe, et pendant 300 ms la
+ * couleur etait posee sur des lignes qui n'avaient rien demande. Un menu
+ * lateral est une carte, pas un interrupteur — il dit ou l'on est, il n'a pas
+ * a mimer le chemin.
+ *
+ * Le fond, lui, se croise sur place : l'ancienne entree s'eteint pendant que
+ * la nouvelle s'allume, par la transition de couleur deja portee par chaque
+ * lien. Rien ne traverse l'ecran.
+ *
+ * Le seul mouvement est ici, sur l'icone de l'entree qui vient d'etre
+ * choisie : un creux puis un leger depassement. Il est minuscule et il se
+ * produit LA OU LE REGARD EST DEJA, puisqu'on vient d'y cliquer.
+ *
+ * Pas de fill-mode : aucun transform ne doit etre retenu apres coup. L'image
+ * d'arrivee est de toute facon l'etat naturel.
+ */
+@keyframes icone-arrivee {
+  0%   { transform: scale(0.8); }
+  55%  { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.animate-icone {
+  animation: icone-arrivee 0.3s cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+
 /* OUVERTURE D'UN TIROIR LATERAL — il glisse depuis son bord.
  *
  * PAS LE MEME MOUVEMENT QUE LA FENETRE, et ce n'est pas une inconsistance.

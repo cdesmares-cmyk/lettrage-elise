@@ -1,5 +1,5 @@
-import { useMemo, useState, useRef, useLayoutEffect } from 'react'
-import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useRole } from '../contexts/RoleContext'
 import { useAuth } from '../contexts/AuthContext'
 import { ModalChangerStructure } from './ModalChangerStructure'
@@ -137,57 +137,6 @@ export function Layout() {
     (!isCommercial || o.commercial) && (!isExterne || o.externe)
   )
 
-  // ═══ LA PASTILLE DU MENU LATERAL ═════════════════════════════════════════
-  //
-  // ICI LA MESURE EST INEVITABLE, contrairement aux onglets horizontaux de
-  // l'ecran Compte client. Ceux-la se partagent une barre en parts egales,
-  // donc la position de chacun se deduit d'une fraction. Ce menu-ci a deux
-  // groupes separes par un trait et un titre « Outils » : les entrees ne sont
-  // pas a un pas regulier, et aucun calcul ne peut le deviner.
-  //
-  // AUCUN ETAT REACT. La position est ecrite directement sur l'element dans un
-  // effet de mise en page. Passer par un useState rendrait l'ecran une
-  // premiere fois sans pastille, puis une seconde avec : un clignotement a
-  // chaque changement de page, pour une valeur qui n'interesse personne
-  // d'autre.
-  //
-  // SI LA MESURE ECHOUE — route absente du menu, superadmin, rendu partiel —
-  // la pastille s'efface et l'entree active reste reconnaissable a son texte
-  // et a son icone en teal. On perd l'ornement, jamais le reperage.
-  const navRef = useRef<HTMLElement>(null)
-  const pastilleRef = useRef<HTMLSpanElement>(null)
-  const hautPrecedent = useRef(0)
-  const { pathname } = useLocation()
-
-  useLayoutEffect(() => {
-    const nav = navRef.current
-    const pastille = pastilleRef.current
-    if (!nav || !pastille) return
-
-    const actif = nav.querySelector('[data-nav-actif="true"]')
-    if (!(actif instanceof HTMLElement)) {
-      pastille.style.opacity = '0'
-      return
-    }
-
-    const haut = actif.offsetTop
-    const bas = nav.scrollHeight - (actif.offsetTop + actif.offsetHeight)
-    // Le bord qui MENE part tout de suite, celui qui TRAINE attend 90 ms : la
-    // pastille s'etire entre son ancienne et sa nouvelle place au lieu de
-    // sauter. Descendre fait mener le bord du bas, monter celui du haut.
-    const versLeBas = haut >= hautPrecedent.current
-    const mene = '.3s cubic-bezier(.22,.9,.3,1)'
-    const traine = '.3s cubic-bezier(.4,0,.25,1) .09s'
-
-    pastille.style.opacity = '1'
-    pastille.style.transition = versLeBas
-      ? `bottom ${mene}, top ${traine}, opacity .2s ease`
-      : `top ${mene}, bottom ${traine}, opacity .2s ease`
-    pastille.style.top = `${haut}px`
-    pastille.style.bottom = `${bas}px`
-    hautPrecedent.current = haut
-  }, [pathname, navPrincipale.length, navOutils.length])
-
   return (
     <div className="h-screen flex overflow-hidden bg-gray-50 dark:bg-slate-950">
 
@@ -204,16 +153,7 @@ export function Layout() {
         </div>
 
         {/* Navigation */}
-        <nav ref={navRef} className="relative flex-1 overflow-y-auto px-2 py-3 flex flex-col gap-0.5">
-          {/* Le fond de l'entree active est porte par CET element, pose une
-              fois pour toutes, et non peint sur chaque entree : deux fonds
-              differents qui se remplacent n'ont rien a animer entre eux. */}
-          <span
-            ref={pastilleRef}
-            aria-hidden
-            className="absolute left-2 right-2 rounded-lg bg-ockham-teal/[0.12] border border-ockham-teal/20 pointer-events-none"
-            style={{ opacity: 0 }}
-          />
+        <nav className="flex-1 overflow-y-auto px-2 py-3 flex flex-col gap-0.5">
 
           {/* Section Navigation */}
           <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-white/40 px-2.5 pt-1 pb-1.5">
@@ -224,18 +164,17 @@ export function Layout() {
             <NavLink
               key={chemin}
               to={chemin}
-              data-nav-actif={pathname === chemin ? 'true' : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors border ${
+                `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 border ${
                   isActive
-                    ? 'text-ockham-teal border-transparent'
+                    ? 'bg-ockham-teal/[0.12] text-ockham-teal border-ockham-teal/20'
                     : 'text-white/65 border-transparent hover:bg-white/[0.05] hover:text-white/90'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <span className={isActive ? 'text-ockham-teal' : 'text-white/55'}>
+                  <span className={`inline-flex ${isActive ? 'animate-icone text-ockham-teal' : 'text-white/55'}`}>
                     {icone}
                   </span>
                   {label}
@@ -260,18 +199,17 @@ export function Layout() {
                 <NavLink
                   key={chemin}
                   to={chemin}
-                  data-nav-actif={pathname === chemin ? 'true' : undefined}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors border ${
+                    `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 border ${
                       isActive
-                        ? 'text-ockham-teal border-transparent'
+                        ? 'bg-ockham-teal/[0.12] text-ockham-teal border-ockham-teal/20'
                         : 'text-white/65 border-transparent hover:bg-white/[0.05] hover:text-white/90'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <span className={isActive ? 'text-ockham-teal' : 'text-white/55'}>
+                      <span className={`inline-flex ${isActive ? 'animate-icone text-ockham-teal' : 'text-white/55'}`}>
                         {icone}
                       </span>
                       {label}
