@@ -14,6 +14,20 @@ import type { CommentaireFacture } from '../../types/client'
 import { ModalEnvoiAuto } from './ModalEnvoiAuto'
 import { Pagination } from '../Pagination'
 
+/** Date courte, et l'HEURE en infobulle.
+ *
+ *  Le robot passe de nuit : deux envois du meme client a quelques minutes
+ *  d'intervalle se lisent pareil au jour pres. L'heure repond a « est-ce le
+ *  passage d'hier ou celui d'avant-hier », sans encombrer la colonne. */
+function fmtEnvoi(iso: string): string {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' })
+}
+function fmtEnvoiPrecis(iso: string): string {
+  return new Date(iso).toLocaleString('fr-FR', {
+    day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+}
+
 interface Props {
   envois: EnvoiAuto[]
   chargement: boolean
@@ -86,6 +100,7 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
             <th className={TH}>Client</th>
             <th className={`${TH} text-right`}>Nb factures</th>
             <th className={`${TH} text-right`}>Montant relance</th>
+            <th className={TH}>Envoyé le</th>
             <th className={TH}>Statut</th>
           </tr>
         </thead>
@@ -115,6 +130,11 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
               </td>
               <td className={`${TD} text-right text-sm font-bold tabular-nums text-gray-800`}>
                 {euros(e.montant_total)}
+              </td>
+              <td className={TD}>
+                <span className="text-xs tabular-nums text-gray-500 whitespace-nowrap" title={fmtEnvoiPrecis(e.envoye_le)}>
+                  {fmtEnvoi(e.envoye_le)}
+                </span>
               </td>
               <td className={TD}><BadgeStatut statut={e.statut} /></td>
             </tr>
