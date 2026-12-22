@@ -313,7 +313,10 @@ export function PageNettoyage() {
                   <td className={`${TD} text-xs text-gray-500`}>{c.nom_client}</td>
                   <td className={`${TD} text-right text-sm font-bold tabular-nums text-gray-800`}>{euros(c.encours_client)}</td>
                   <td className={TD}>
-                    <Pastille ton={c.probleme === 'rebond' ? 'rouge' : 'gris'}>{c.detail}</Pastille>
+                    {/* Rouge pour ce qui empeche de recouvrer — une adresse
+                        illisible comme un rebond. Gris pour un role mal
+                        orthographie, qui n'empeche rien. */}
+                    <Pastille ton={c.probleme === 'role_non_reconnu' ? 'gris' : 'rouge'}>{c.detail}</Pastille>
                   </td>
                   <td className={`${TD} text-right text-gray-300`}>›</td>
                 </tr>

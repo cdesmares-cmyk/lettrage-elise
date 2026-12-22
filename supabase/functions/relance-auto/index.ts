@@ -511,10 +511,25 @@ function expediteurOrg(nom: string | null | undefined): string {
   return `"${propre}" <${adresse}>`
 }
 
+// UNE SEULE DEFINITION DE CE QU'EST UNE ADRESSE ACCEPTABLE.
+//
+// Elle n'existait que pour le reply_to. Les DESTINATAIRES, eux, n'etaient
+// filtres que sur « non vide » — et c'est ce qui a fait tomber le passage du
+// 22 decembre : une adresse « caroline.ilami@cgi », sans extension de domaine,
+// a fait rejeter par Resend le lot ENTIER de 43 relances. Zero envoi cette
+// nuit-la, pour une seule ligne de contact.
+//
+// Volontairement permissive : elle ecarte ce qu'aucun serveur ne pourra
+// router — pas d'arobase, pas de point apres, un espace au milieu — sans
+// pretendre valider une adresse pour de bon. Le seul juge est le serveur
+// destinataire ; ici on evite juste qu'une saisie manifestement cassee prenne
+// les autres en otage.
+const ADRESSE_PLAUSIBLE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/
+
 function replyToValide(brut: string | null | undefined): string | null {
   const a = (brut ?? '').trim()
   if (!a) return null
-  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(a)) {
+  if (!ADRESSE_PLAUSIBLE.test(a)) {
     console.warn(`[relance-auto] reply_to ignoré, format douteux : ${JSON.stringify(a)}`)
     return null
   }
@@ -545,6 +560,31 @@ async function envoyerResendBatch(emails: EmailPayload[]): Promise<(string | nul
     console.error('[relance-auto] Resend batch timeout:', err)
     return emails.map(() => null)
   }
+}
+
+/** Envoi lot par lot, avec REPLI EN UNITAIRE quand le lot entier est rejete.
+ *
+ *  L'endpoint batch de Resend valide la requete comme un tout : une seule
+ *  entree refusee et les cent autres tombent avec elle. Le controle d'adresse
+ *  ajoute en amont ecarte la cause connue, mais il ne peut pas tout prevoir —
+ *  un objet mal forme, un corps trop lourd, une limite de debit.
+ *
+ *  Quand le lot revient entierement vide, on repasse donc une par une : le
+ *  rayon d'action d'un refus tombe de cent relances a une. C'est plus lent,
+ *  mais cela n'arrive que sur un echec, et perdre une relance vaut mieux que
+ *  les perdre toutes. */
+async function envoyerAvecRepli(emails: EmailPayload[]): Promise<(string | null)[]> {
+  const ids = await envoyerResendBatch(emails)
+  if (emails.length <= 1 || ids.some(id => id)) return ids
+
+  console.warn(`[relance-auto] lot de ${emails.length} rejete en bloc, reprise en unitaire`)
+  const unitaires: (string | null)[] = []
+  for (const email of emails) {
+    const [id] = await envoyerResendBatch([email])
+    if (!id) console.error(`[relance-auto] refus unitaire pour ${email.to.join(', ')}`)
+    unitaires.push(id ?? null)
+  }
+  return unitaires
 }
 
 // ── Handler principal ────────────────────────────────────────────────────────
@@ -585,6 +625,10 @@ Deno.serve(async (req: Request) => {
       const delaiRerelance   = (org.delai_rerelance_jours as number) ?? 30
       // Reglage par organisation : le From reste generique, seul le bouton
       // Repondre du client est redirige. Null = comportement d'avant.
+      // Clients dont toutes les adresses sont illisibles. Ecrit en une seule
+      // fois en fin d'organisation plutot qu'au fil de l'eau : une centaine
+      // d'UPDATE unitaires dans une boucle de nuit coutent cher pour rien.
+      const aAlerter = new Set<string>()
       const replyToOrg       = replyToValide(org.relance_auto_reply_to as string | null)
       // Nom commercial affiche. L adresse, elle, reste celle du domaine verifie.
       const fromOrg          = expediteurOrg(org.relance_auto_nom_expediteur as string | null)
@@ -795,11 +839,33 @@ Deno.serve(async (req: Request) => {
         const contacts       = contactsMap.get(codeDso) ?? []
         const relanceC       = contacts.filter(c => normaliserRole(c.role_contact) === 'relance')
         const compteC        = contacts.filter(c => normaliserRole(c.role_contact) === 'comptabilite')
-        const destinataires  = (relanceC.length ? relanceC : compteC).map(c => c.email).filter(Boolean)
+        const retenus        = (relanceC.length ? relanceC : compteC).map(c => c.email).filter(Boolean)
+        // LES ADRESSES CASSEES SONT ECARTEES UNE PAR UNE, pas en bloc. Un
+        // client qui a deux contacts dont un seul est illisible doit quand
+        // meme etre relance sur l'autre.
+        const destinataires  = retenus.filter(e => ADRESSE_PLAUSIBLE.test(String(e).trim()))
+        const illisibles     = retenus.filter(e => !ADRESSE_PLAUSIBLE.test(String(e).trim()))
+
         if (!destinataires.length) {
-          decisions.push({ org: orgNom, client: codeDso, nom: nomClient, decision: 'ecarte',
-            detail: 'aucun contact actif avec le role relance ou comptabilite' })
+          // PLUS AUCUNE ADRESSE EXPLOITABLE : c'est un ECART, pas une erreur.
+          // Rien n'a ete tente, donc rien n'a echoue — compter une erreur ici
+          // ferait croire a une panne d'envoi alors que c'est une fiche a
+          // corriger.
+          const motif = illisibles.length
+            ? `adresse(s) illisible(s) : ${illisibles.join(', ')}`
+            : 'aucun contact actif avec le role relance ou comptabilite'
+          decisions.push({ org: orgNom, client: codeDso, nom: nomClient, decision: 'ecarte', detail: motif })
+          // On leve le MEME drapeau qu'un rebond. Il fait trois choses d'un
+          // coup, toutes deja en place : il sort le client des passages
+          // suivants (le cron filtre dessus), il allume la banniere d'alerte
+          // de l'ecran Compte client, et il fait remonter le contact dans
+          // Nettoyage. Aucune mecanique nouvelle a inventer.
+          if (illisibles.length) aAlerter.add(codeDso)
           nbSkip++; nbSkipOrg++; continue
+        }
+        if (illisibles.length) {
+          decisions.push({ org: orgNom, client: codeDso, nom: nomClient, decision: 'retenu',
+            detail: `adresse(s) illisible(s) ecartee(s) : ${illisibles.join(', ')}` })
         }
 
         const facturesEligibles = (facturesMap.get(codeDso) ?? []).filter(f => {
@@ -869,7 +935,7 @@ Deno.serve(async (req: Request) => {
           // present, et un null ferait tomber le lot.
           ...(replyToOrg ? { reply_to: replyToOrg } : {}),
         }))
-        const ids     = await envoyerResendBatch(payload)
+        const ids     = await envoyerAvecRepli(payload)
 
         const logsAInserer: object[] = []
         for (let j = 0; j < batch.length; j++) {
@@ -887,6 +953,25 @@ Deno.serve(async (req: Request) => {
           console.log(`[relance-auto] ${p.codeDso} → ${p.to.join(', ')} (${p.facturesEligibles.length} factures)`)
         }
         if (logsAInserer.length) await supabase.from('relances_auto_log').insert(logsAInserer)
+      }
+
+      // LE DRAPEAU D'ALERTE, pose en une seule ecriture pour toute
+      // l'organisation. C'est le MEME que celui d'un rebond, et il fait trois
+      // choses deja en place : il sort le client des passages suivants — le
+      // cron ne selectionne que relance_auto_alerte = false —, il allume la
+      // banniere « clients avec une alerte de contact » de l'ecran Compte
+      // client avec son bouton de filtre, et il fait remonter le contact dans
+      // Nettoyage.
+      //
+      // Il ne se leve QUE si le client n'a plus aucune adresse exploitable.
+      // Tant qu'une seule tient, la relance part et on ne bloque rien.
+      if (aAlerter.size) {
+        const { error: errAlerte } = await supabase.from('clients')
+          .update({ relance_auto_alerte: true })
+          .eq('organisation_id', orgId)
+          .in('code_dso', [...aAlerter])
+        if (errAlerte) console.error('[relance-auto] alerte contact non posee :', errAlerte.message)
+        else console.log(`[relance-auto] ${aAlerter.size} client(s) signale(s) : adresse illisible`)
       }
 
       await supabase.from('organisations').update({

@@ -46,7 +46,12 @@ export interface ClientInjoignable {
   sansCommercial: boolean
 }
 
-export type ProblemeContact = 'rebond' | 'role_non_reconnu'
+export type ProblemeContact = 'email_invalide' | 'rebond' | 'role_non_reconnu'
+
+/** Meme regle que le robot de relance, volontairement permissive : elle
+ *  ecarte ce qu'aucun serveur ne pourra router, sans pretendre valider une
+ *  adresse pour de bon. */
+const ADRESSE_PLAUSIBLE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/
 
 export interface ContactAProbleme {
   id: string
@@ -179,7 +184,18 @@ export function useNettoyage() {
 
       let probleme: ProblemeContact | null = null
       let detail = ''
-      if (dateRebond) {
+      // L'ADRESSE ILLISIBLE PASSE DEVANT LE REBOND, et c'est volontaire. Un
+      // rebond peut etre temporaire — boite pleine, serveur en panne — alors
+      // qu'une adresse sans domaine ne partira jamais. C'est la cause, pas le
+      // symptome, et c'est elle qu'il faut corriger.
+      //
+      // Cette detection ne depend PAS du robot : elle lit la fiche, donc une
+      // adresse cassee apparait ici des sa saisie, sans attendre qu'un passage
+      // de nuit echoue dessus.
+      if (mail && !ADRESSE_PLAUSIBLE.test(mail)) {
+        probleme = 'email_invalide'
+        detail = 'Adresse illisible'
+      } else if (dateRebond) {
         probleme = 'rebond'
         detail = `Rebond le ${fmtDate(dateRebond)}`
       } else if (cl?.relance_auto_alerte) {
