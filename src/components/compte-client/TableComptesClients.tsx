@@ -6,6 +6,7 @@ import { buildEncoursHtml, fmtEurosEmail } from '../../lib/relanceEmail'
 import type { FactureLigne } from '../../lib/relanceEmail'
 import type { CompteClient, FactureDetail, StatutFacture, CommentaireFacture } from '../../types/client'
 import { LignesFactures } from './LignesFactures'
+import { CodeClient } from '../ui/CodeClient'
 import { Pagination } from '../Pagination'
 import { useRole } from '../../contexts/RoleContext'
 import { RisqueCell, NiveauCell, AncienneteCell } from './RelanceRisqueCell'
@@ -612,7 +613,9 @@ export function TableComptesClients({ clients, chargement, recherche, getFacture
                     )}
                   </td>
                   <td className="px-2 py-3">
-                    <span className="inline-block font-mono text-xs font-bold text-ockham-teal bg-ockham-teal-muted px-2 py-0.5 rounded whitespace-nowrap">{c.code_dso}</span>
+                    {/* Sans lien : la ligne deplie deja les factures de ce
+                        client, un clic y ouvrirait la page ou l'on est. */}
+                    <CodeClient code={c.code_dso} />
                   </td>
                   <td className="px-2 py-3">
                     {/* leading-tight : deux lignes de nom tiennent dans les

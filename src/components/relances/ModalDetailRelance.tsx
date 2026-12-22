@@ -389,16 +389,14 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
             <div className="px-5 py-3 border-b border-gray-100 flex-shrink-0">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Destinataires</p>
               <div className="flex flex-wrap gap-2">
-                {/* La carte ENTIERE clique, pas le seul email : elle fait
-                    deja 200 px de large, en reduire la cible a l'adresse
-                    serait gratuitement penible. */}
+                {/* SEULE L'ADRESSE CLIQUE, pas la carte. Une carte cliquable
+                    en entier promet une action pour chacun de ses morceaux —
+                    le nom, le role — alors qu'un seul y mene. Le lien se pose
+                    donc sur ce qu'on va reellement corriger : l'adresse. */}
                 {contacts.map(c => (
-                  <button
+                  <div
                     key={c.id}
-                    type="button"
-                    onClick={() => navigate(`/compte-client?client=${encodeURIComponent(relance.code_client)}&onglet=contacts`)}
-                    title="Ouvrir les contacts de ce client"
-                    className="group flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ockham-teal/25 bg-ockham-teal-muted/60 cursor-pointer transition-colors hover:border-ockham-teal/60 hover:bg-ockham-teal-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ockham-teal/25 bg-ockham-teal-muted/60"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-ockham-teal flex-shrink-0" />
                     <span className="text-[12px] font-semibold text-ockham-navy leading-none">
@@ -409,12 +407,19 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
                         {c.role_contact}
                       </span>
                     )}
-                    <span className="text-[11px] text-gray-400 font-mono">{c.email}</span>
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-                         className="text-ockham-teal-dark opacity-0 transition-opacity group-hover:opacity-100 flex-shrink-0">
-                      <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
-                    </svg>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/compte-client?client=${encodeURIComponent(relance.code_client)}&onglet=contacts`)}
+                      title="Ouvrir les contacts de ce client"
+                      className="group inline-flex items-center gap-1.5 text-[11px] text-gray-400 font-mono cursor-pointer transition-colors hover:text-ockham-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal rounded"
+                    >
+                      {c.email}
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                           className="opacity-0 transition-opacity group-hover:opacity-100 flex-shrink-0">
+                        <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
+                      </svg>
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>

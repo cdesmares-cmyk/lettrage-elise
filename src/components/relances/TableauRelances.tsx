@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { IcSearch, IcSliders } from '../Icones'
+import { CodeClient } from '../ui/CodeClient'
 import { joursDepuis, SEUIL_SANS_SUITE_DEFAUT } from '../../hooks/useRelances'
 import type { Relance, StatutRelance, EtatVueRelance } from '../../hooks/useRelances'
 import { useRole } from '../../contexts/RoleContext'
@@ -62,7 +62,6 @@ interface Props {
 }
 
 export function TableauRelances({ relances, chargement, onglet, onMajStatut, onArchiver, onSauvegarderNote, onSauvegarderCommentaire, classement, commentaires, filtreOp, onFiltreOpChange, seuilSansSuite = SEUIL_SANS_SUITE_DEFAUT, facturesMapRelances, relanceInitialeId, ongletInitialModal }: Props) {
-  const navigate = useNavigate()
   const { peutModifier } = useRole()
   const { clients } = useAppData()
   const [recherche, setRecherche] = useState('')
@@ -267,11 +266,8 @@ export function TableauRelances({ relances, chargement, onglet, onMajStatut, onA
               return (
                 <tr key={r.id} onClick={() => { setOngletModalCourant('factures'); setRelanceOuverteId(r.id) }} className={`transition-colors cursor-pointer border-t first:border-t-0 ${estInterne ? 'border-slate-100 bg-slate-50/60 hover:bg-slate-100/60' : 'border-gray-50 hover:bg-gray-50/40'}`}>
                   {/* Code */}
-                  <td className="px-3 py-2.5" onClick={e => e.stopPropagation()}>
-                    <button onClick={() => navigate(`/compte-client?client=${r.code_client}`)} className="group/code flex items-center gap-1 font-mono text-xs text-ockham-teal">
-                      {r.code_client}
-                      <svg className="w-3 h-3 opacity-0 group-hover/code:opacity-100 transition-opacity" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6h8M7 3l3 3-3 3"/></svg>
-                    </button>
+                  <td className="px-3 py-2.5">
+                    <CodeClient code={r.code_client} lien />
                   </td>
                   {/* Client */}
                   <td className="px-3 py-2.5 text-xs font-medium max-w-[200px]">

@@ -7,12 +7,12 @@
 // Une ligne = un email, pas une facture. Le journal du robot porte une ligne
 // par facture ; le regroupement se fait dans useRelances, sur le resend_id.
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useAppData } from '../../contexts/AppDataContext'
 import type { EnvoiAuto } from '../../hooks/useRelances'
 import type { CommentaireFacture } from '../../types/client'
 import { ModalEnvoiAuto } from './ModalEnvoiAuto'
 import { Pagination } from '../Pagination'
+import { CodeClient } from '../ui/CodeClient'
 
 /** Le niveau du scenario qu'a choisi le robot. Trois tons parce qu'un N3
  *  n'est pas un N1 : c'est le dernier avant mise en demeure, et il doit sauter
@@ -71,7 +71,6 @@ function BadgeStatut({ statut }: { statut: EnvoiAuto['statut'] }) {
 const PAGE_SIZE = 50
 
 export function TableRelancesAuto({ envois, chargement, recherche = '', commentaires, onSauvegarderCommentaire }: Props) {
-  const navigate = useNavigate()
   const { clients, scenarios } = useAppData()
   const clientsMap = useMemo(() => new Map(clients.map(c => [c.code_dso, c.nom])), [clients])
   // Le niveau vient du SCENARIO retenu ce jour-la, pas de l'etat actuel du
@@ -131,15 +130,11 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
           {visibles.map(e => (
             <tr key={e.cle} onClick={() => setOuvert(e)}
                 className="cursor-pointer hover:bg-ockham-teal-muted transition-colors">
-              {/* Le code mene au compte client, la ligne ouvre l'envoi : deux
-                  destinations distinctes, donc on arrete la propagation. */}
-              <td className={TD} onClick={ev => ev.stopPropagation()}>
-                <button
-                  onClick={() => navigate(`/compte-client?client=${encodeURIComponent(e.code_client)}`)}
-                  className="font-mono text-xs text-ockham-teal hover:text-ockham-teal-dark hover:underline transition-colors"
-                >
-                  {e.code_client}
-                </button>
+              {/* Le code mene au compte client, la ligne ouvre l'envoi :
+                  deux destinations distinctes. L'arret de propagation est
+                  porte par la capsule elle-meme. */}
+              <td className={TD}>
+                <CodeClient code={e.code_client} lien />
               </td>
               <td className={TD}>
                 <span className="text-sm font-semibold text-gray-800">
