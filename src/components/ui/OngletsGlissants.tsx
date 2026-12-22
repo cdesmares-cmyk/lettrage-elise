@@ -43,10 +43,15 @@ export interface OptionOnglet<T extends string> {
   icon?: ReactNode
   /** Infobulle facultative, pour un libelle qui ne dit pas tout. */
   title?: string
-  /** Compteur affiche a droite du libelle. Il entre dans la MESURE du
-   *  contenu, donc le plateau de la crete s'elargit pour le couvrir aussi :
-   *  rien a regler quand un compteur passe de 9 a 147. */
+  /** Compteur affiche a droite du libelle, dans une pastille qui s'encre
+   *  avec l'onde. Il entre dans la MESURE du contenu, donc le plateau de la
+   *  crete s'elargit pour le couvrir aussi : rien a regler quand un compteur
+   *  passe de 9 a 147. */
   badge?: ReactNode
+  /** Pastille libre, rendue TELLE QUELLE. Pour un signe dont la couleur porte
+   *  un sens que le gris neutre du badge effacerait — un point orange qui dit
+   *  « il y a quelque chose ici », un compteur rouge d'anomalies. */
+  indicateur?: ReactNode
 }
 
 interface Props<T extends string> {
@@ -55,6 +60,18 @@ interface Props<T extends string> {
   onChange: (v: T) => void
   /** « compacte » pour une barre secondaire, dans une barre d'outils chargee. */
   taille?: 'normale' | 'compacte'
+  /** « egale » donne a tous les onglets la largeur du plus large : une barre
+   *  nette, qui convient a quatre libelles de longueurs voisines.
+   *
+   *  « contenu » les laisse a leur largeur propre. Indispensable des qu'un
+   *  libelle est beaucoup plus long que les autres — sept onglets alignes sur
+   *  « Autres virements percus » feraient une barre de 1 300 px.
+   *
+   *  L'EGALITE N'EST PLUS UNE CONTRAINTE TECHNIQUE. Elle l'etait du temps ou
+   *  la pilule se placait par fractions de la barre ; depuis que l'onde mesure
+   *  chaque onglet, des largeurs differentes ne la genent plus du tout. C'est
+   *  devenu un choix de mise en page, rien d'autre. */
+  largeur?: 'egale' | 'contenu'
   className?: string
   /** Lu par les lecteurs d'ecran a la place d'un titre visible. */
   ariaLabel?: string
@@ -209,7 +226,8 @@ function poser(c: Ctx) {
 }
 
 export function OngletsGlissants<T extends string>({
-  options, valeur, onChange, taille = 'normale', className = '', ariaLabel,
+  options, valeur, onChange, taille = 'normale', largeur = 'egale',
+  className = '', ariaLabel,
 }: Props<T>) {
   const index = options.findIndex(o => o.val === valeur)
   const compacte = taille === 'compacte'
@@ -332,8 +350,8 @@ export function OngletsGlissants<T extends string>({
       // 1fr et non minmax(0, 1fr) : l'utilitaire Tailwind auto-cols-fr produit
       // le second, qui autorise une colonne a passer SOUS la largeur de son
       // texte — le libelle serait alors rogne.
-      style={{ gridAutoFlow: 'column', gridAutoColumns: '1fr' }}
-      className={`onglets-onde relative inline-grid bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
+      style={largeur === 'egale' ? { gridAutoFlow: 'column', gridAutoColumns: '1fr' } : undefined}
+      className={`onglets-onde relative ${largeur === 'egale' ? 'inline-grid' : 'inline-flex'} bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
     >
       <span aria-hidden className="absolute inset-1 rounded-md overflow-hidden pointer-events-none">
         <svg
@@ -378,6 +396,7 @@ export function OngletsGlissants<T extends string>({
                   {o.badge}
                 </span>
               )}
+              {o.indicateur}
             </span>
           </button>
         )

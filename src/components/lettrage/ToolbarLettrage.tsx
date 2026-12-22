@@ -1,6 +1,7 @@
 // Barre d'outils partagée — identique sur toutes les vues du module Lettrage
 import { IcSearch, IcClock, IcX, IcFlash } from '../Icones'
 import type { FiltreStatut } from '../../hooks/useLignesBancaires'
+import { OngletsGlissants } from '../ui/OngletsGlissants'
 
 interface Props {
   recherche: string
@@ -88,31 +89,31 @@ export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, date
 
       {/* Ligne 2 : filtres + bouton lettrage auto */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex gap-1 flex-wrap">
-          {FILTRES.map(f => (
-            <button
-              key={f.val}
-              onClick={() => onFiltre(f.val)}
-              className={`relative text-xs font-semibold px-3 py-1 rounded-md transition-colors ${
-                filtre === f.val ? 'bg-ockham-teal text-white' : 'text-gray-500 hover:bg-gray-100'
-              }`}
-            >
-              {f.label}
-              {f.val === 'compte' && !!nbComptes && nbComptes > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-orange-400" />
-              )}
-              {f.val === 'sur_affecte' && !!nbSurAffectees && nbSurAffectees > 0 && (
-                <span
-                  className={`ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold ${
-                    filtre === f.val ? 'bg-white text-red-600' : 'bg-red-100 text-red-700'
-                  }`}
-                >
-                  {nbSurAffectees}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {/* Sept onglets, dont un bien plus long que les autres : en largeurs
+            egales la barre ferait 1 300 px. D'ou « contenu », que l'onde
+            accepte sans rien y perdre puisqu'elle mesure chaque onglet.
+
+            Les deux signes passent par « indicateur » et non par « badge » :
+            leurs couleurs portent un sens — orange pour « il y a des lignes de
+            compte », rouge pour des anomalies — que le gris neutre du badge
+            effacerait. */}
+        <OngletsGlissants
+          valeur={filtre}
+          onChange={onFiltre}
+          largeur="contenu"
+          taille="compacte"
+          ariaLabel="Filtre des opérations"
+          options={FILTRES.map(f => ({
+            val: f.val,
+            label: f.label,
+            indicateur:
+              f.val === 'compte' && !!nbComptes && nbComptes > 0
+                ? <span className="w-1.5 h-1.5 rounded-full bg-orange-400 flex-shrink-0" />
+                : f.val === 'sur_affecte' && !!nbSurAffectees && nbSurAffectees > 0
+                ? <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 flex-shrink-0">{nbSurAffectees}</span>
+                : undefined,
+          }))}
+        />
         {!!nbDetections && nbDetections > 0 && (
           <button
             onClick={onLettrageAuto}
