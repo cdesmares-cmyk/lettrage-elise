@@ -13,6 +13,7 @@
 // deux-là écrivent sur une ligne de la table relances, qu'un envoi du robot
 // ne possède pas. Les afficher reviendrait à proposer un bouton qui échoue.
 import { useState, useEffect, Fragment } from 'react'
+import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
 import { useAppData } from '../../contexts/AppDataContext'
@@ -63,6 +64,7 @@ const STATUTS: { val: StatutFacture | null; label: string }[] = [
 export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCommentaire, onFermer }: Props) {
   const { mettreAJourStatutLocal } = useAppData()
   const { utilisateur } = useAuth()
+  const navigate = useNavigate()
   const operateur = utilisateur?.email?.split('@')[0] ?? ''
 
   const [cache, setCache] = useState<Map<string, FactureLigne[]>>(new Map())
@@ -135,7 +137,21 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
           <div className="min-w-0">
             <h2 className="text-base font-bold text-white truncate">{nomClient}</h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="font-mono text-[11px] text-white/50 bg-white/10 px-1.5 py-0.5 rounded">{envoi.code_client}</span>
+              <button
+                type="button"
+                onClick={() => navigate(`/compte-client?client=${encodeURIComponent(envoi.code_client)}`)}
+                title="Ouvrir la fiche de ce client"
+                className="group inline-flex items-center gap-1.5 font-mono text-[11px] text-white/50 bg-white/10 border border-white/10 px-1.5 py-0.5 rounded cursor-pointer transition-colors hover:bg-ockham-teal/20 hover:text-ockham-teal hover:border-ockham-teal/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
+              >
+                {envoi.code_client}
+                {/* La fleche est un INDICE, pas la cible : toute la capsule
+                    clique. Un chevron de 8 px serait une cible impossible a
+                    viser, et on finirait par cliquer a cote sans comprendre. */}
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                     className="opacity-50 transition-all group-hover:opacity-100 group-hover:-translate-y-px group-hover:translate-x-px">
+                  <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
+                </svg>
+              </button>
               <span className="text-[11px] text-white/50">
                 Envoyée le {new Date(envoi.envoye_le).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
               </span>
