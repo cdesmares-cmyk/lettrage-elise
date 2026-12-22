@@ -43,6 +43,10 @@ export interface OptionOnglet<T extends string> {
   icon?: ReactNode
   /** Infobulle facultative, pour un libelle qui ne dit pas tout. */
   title?: string
+  /** Compteur affiche a droite du libelle. Il entre dans la MESURE du
+   *  contenu, donc le plateau de la crete s'elargit pour le couvrir aussi :
+   *  rien a regler quand un compteur passe de 9 a 147. */
+  badge?: ReactNode
 }
 
 interface Props<T extends string> {
@@ -369,6 +373,11 @@ export function OngletsGlissants<T extends string>({
             <span className="inline-flex items-center gap-1.5">
               {o.icon}
               {o.label}
+              {o.badge !== undefined && (
+                <span className="pastille-onde text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  {o.badge}
+                </span>
+              )}
             </span>
           </button>
         )

@@ -12,6 +12,7 @@ import { LeaderboardEquipe } from '../components/relances/LeaderboardEquipe'
 import { ModalParametresRelances } from '../components/admin/ModalParametresRelances'
 import { useRole } from '../contexts/RoleContext'
 import { IcSliders } from '../components/Icones'
+import { OngletsGlissants } from '../components/ui/OngletsGlissants'
 
 const IcClock = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -135,29 +136,20 @@ export function PageRelances() {
       {/* Navigation 3 onglets */}
       <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100">
-          <div className="flex bg-white border border-gray-200 rounded-lg p-1 gap-0.5 w-fit">
-            {onglets.map(o => {
-              const nb = o.id === 'auto' ? envoisAuto.length : grouped[o.id].length
-              const actif = ongletActif === o.id
-              return (
-                <button
-                  key={o.id}
-                  onClick={() => setOngletActif(o.id)}
-                  className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold transition-colors select-none ${
-                    actif ? 'bg-ockham-teal text-white' : 'text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  {o.icon}
-                  {o.label}
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                    actif ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-400'
-                  }`}>
-                    {nb}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          {/* Meme composant que la barre de l'ecran Compte client : deux
+              barres de vues doivent se comporter pareil, ce qui n'etait pas le
+              cas tant que chacune peignait son propre fond actif. */}
+          <OngletsGlissants
+            valeur={ongletActif}
+            onChange={setOngletActif}
+            ariaLabel="Vue des relances"
+            options={onglets.map(o => ({
+              val: o.id,
+              label: o.label,
+              icon: o.icon,
+              badge: o.id === 'auto' ? envoisAuto.length : grouped[o.id].length,
+            }))}
+          />
         </div>
 
         {/* Info strip contextuel */}

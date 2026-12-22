@@ -22,6 +22,9 @@ export interface RelanceAuto {
   contact_email: string | null
   /** Montant de l'ENVOI, recopie sur chaque ligne. Ne jamais sommer. */
   montant_total: number | null
+  /** Scenario retenu par le robot pour cet envoi : c'est lui qui porte le
+   *  niveau N1/N2/N3 affiche dans le journal. */
+  scenario_id: string | null
 }
 
 /** Un envoi du robot, reconstitue depuis les lignes de son journal. */
@@ -33,6 +36,11 @@ export interface EnvoiAuto {
   contact_email: string | null
   montant_total: number
   numeros: string[]
+  /** Scenario REELLEMENT utilise par le robot pour cet envoi. C'est lui qui
+   *  porte le niveau — N1, N2, N3 — et non le niveau actuel du client.
+   *  La difference compte : un journal dit ce qui s'est passe ce jour-la, pas
+   *  ou en est le client aujourd'hui. */
+  scenario_id: string | null
 }
 
 export interface ContactSnapshot {
@@ -200,7 +208,7 @@ export function useRelances() {
         // n'allait que dans un sens, et c'etait le mauvais.
         supabase
           .from('relances_auto_log')
-          .select('code_client, numero_facture, envoye_le, statut, resend_id, contact_email, montant_total')
+          .select('code_client, numero_facture, envoye_le, statut, resend_id, contact_email, montant_total, scenario_id')
           .order('envoye_le', { ascending: false })
           .then(({ data: autoData }) => setRelancesAuto((autoData ?? []) as RelanceAuto[]))
 
@@ -303,6 +311,7 @@ export function useRelances() {
         contact_email: r.contact_email,
         montant_total: r.montant_total ?? 0,
         numeros:       [r.numero_facture],
+        scenario_id:   r.scenario_id ?? null,
       })
     }
     return [...parEnvoi.values()].sort((a, b) => b.envoye_le.localeCompare(a.envoye_le))

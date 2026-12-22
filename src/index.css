@@ -105,6 +105,24 @@
   color: color-mix(in oklab, #334155, #FFFFFF calc(var(--encrage, 0) * 100%));
 }
 
+/* LA PASTILLE DE COMPTEUR SUIT L'ONDE, elle aussi.
+ *
+ * --encrage est pose sur le bouton, donc la pastille en herite sans qu'on ait
+ * a l'ecrire une seconde fois. Elle passe du gris sur fond clair au blanc sur
+ * l'onde, en meme temps que le libelle.
+ *
+ * Son texte vire au teal fonce plutot qu'au blanc : du blanc sur blanc ne se
+ * lirait pas une fois la crete arrivee.
+ */
+.pastille-onde {
+  background-color: #F3F4F6;
+  color: #9CA3AF;
+}
+.onglets-onde .onglet-onde .pastille-onde {
+  background-color: color-mix(in srgb, #F3F4F6, #FFFFFF calc(var(--encrage, 0) * 100%));
+  color: color-mix(in oklab, #9CA3AF, #0E8C85 calc(var(--encrage, 0) * 100%));
+}
+
 /* ARRIVEE SUR UNE ENTREE DU MENU — seule l'icone bouge.
  *
  * Une premiere version faisait GLISSER le fond de l'entree active d'une

@@ -14,6 +14,23 @@ import type { CommentaireFacture } from '../../types/client'
 import { ModalEnvoiAuto } from './ModalEnvoiAuto'
 import { Pagination } from '../Pagination'
 
+/** Le niveau du scenario qu'a choisi le robot. Trois tons parce qu'un N3
+ *  n'est pas un N1 : c'est le dernier avant mise en demeure, et il doit sauter
+ *  aux yeux dans une liste qu'on parcourt le matin. */
+function BadgeNiveau({ niveau }: { niveau: number | null }) {
+  if (niveau === null) {
+    return <span className="text-[10px] text-gray-300">—</span>
+  }
+  const style = niveau >= 3 ? 'bg-red-50 text-red-700 border-red-200'
+    : niveau === 2         ? 'bg-amber-50 text-amber-700 border-amber-200'
+    :                        'bg-ockham-teal-muted text-ockham-teal-dark border-ockham-teal/30'
+  return (
+    <span className={`inline-flex items-center font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded border ${style}`}>
+      N{niveau}
+    </span>
+  )
+}
+
 /** Date courte, et l'HEURE en infobulle.
  *
  *  Le robot passe de nuit : deux envois du meme client a quelques minutes
@@ -55,8 +72,13 @@ const PAGE_SIZE = 50
 
 export function TableRelancesAuto({ envois, chargement, recherche = '', commentaires, onSauvegarderCommentaire }: Props) {
   const navigate = useNavigate()
-  const { clients } = useAppData()
+  const { clients, scenarios } = useAppData()
   const clientsMap = useMemo(() => new Map(clients.map(c => [c.code_dso, c.nom])), [clients])
+  // Le niveau vient du SCENARIO retenu ce jour-la, pas de l'etat actuel du
+  // client. Un scenario supprime depuis laisse un tiret plutot qu'un faux
+  // niveau — mieux vaut avouer qu'on ne sait plus.
+  const niveauxScenario = useMemo(() => new Map(scenarios.map(s2 => [s2.id, s2.niveau])), [scenarios])
+  const niveauDe = (id: string | null) => (id ? niveauxScenario.get(id) ?? null : null)
   const [page, setPage] = useState(0)
   const [ouvert, setOuvert] = useState<EnvoiAuto | null>(null)
 
@@ -100,6 +122,7 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
             <th className={TH}>Client</th>
             <th className={`${TH} text-right`}>Nb factures</th>
             <th className={`${TH} text-right`}>Montant relance</th>
+            <th className={TH}>Niveau</th>
             <th className={TH}>Envoyé le</th>
             <th className={TH}>Statut</th>
           </tr>
@@ -131,6 +154,7 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
               <td className={`${TD} text-right text-sm font-bold tabular-nums text-gray-800`}>
                 {euros(e.montant_total)}
               </td>
+              <td className={TD}><BadgeNiveau niveau={niveauDe(e.scenario_id)} /></td>
               <td className={TD}>
                 <span className="text-xs tabular-nums text-gray-500 whitespace-nowrap" title={fmtEnvoiPrecis(e.envoye_le)}>
                   {fmtEnvoi(e.envoye_le)}
