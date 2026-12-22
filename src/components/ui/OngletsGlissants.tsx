@@ -83,6 +83,9 @@ interface Ctx {
   image: number | undefined
   dernier: number
   index: number
+  /** Vrai tant que le premier rendu n'a pas eu lieu. A l'arrivee l'onde se
+   *  pose sans animation : elle n'a pas de position precedente d'ou partir. */
+  premier: boolean
 }
 
 interface Geometrie { p: number; fG: number; fD: number; yB: number; yT: number; h: number; hMax: number }
@@ -103,20 +106,47 @@ function geometrie(c: Ctx, v: number): Geometrie {
   }
 }
 
+/** 1 quand la crete est pile sur `a`, 0 quand elle atteint `b`. Sert a noyer
+ *  progressivement un flanc exterieur a mesure qu'on gagne le bout de la barre. */
+function part(a: number, b: number, x: number): number {
+  if (a === b) return 1
+  return Math.max(0, Math.min(1, (b - x) / (b - a)))
+}
+
 /** Un plateau encadre de deux flancs en cubique, ferme sur le bas de la piste.
  *  Les flancs sont dissymetriques quand l'onde va vite : l'arriere s'allonge,
  *  l'avant se redresse. C'est ce desequilibre qui fait lire une vague. */
 function tracer(c: Ctx, x: number, v: number): string {
   const g = geometrie(c, v)
   const pg = x - g.p, pd = x + g.p
-  const og = pg - g.fG, od = pd + g.fD
-  const f = (n: number) => n.toFixed(2)
-  return `M -4 ${f(g.yB)}`
-    + ` L ${f(og)} ${f(g.yB)}`
-    + ` C ${f(og + g.fG * 0.48)} ${f(g.yB)} ${f(pg - g.fG * 0.48)} ${f(g.yT)} ${f(pg)} ${f(g.yT)}`
+  const n = c.centres.length
+
+  // AUX DEUX BOUTS, LE FLANC EXTERIEUR SE NOIE. Sur le premier onglet, la
+  // pente de gauche descendait vers le bord et y laissait un coin clair :
+  // l'onde avait l'air coupee au lieu de buter contre la paroi. Son pied
+  // remonte donc a hauteur de crete et glisse jusqu'au bord — la cubique
+  // s'aplatit alors en ligne droite, et la paroi est pleine.
+  //
+  // LA BASCULE EST PROGRESSIVE : elle suit la position reelle de la crete, et
+  // non l'onglet selectionne. Sinon le remplissage apparaitrait d'un coup en
+  // plein vol, alors que l'onde est encore au milieu de la barre.
+  const pleinG = n > 1 ? part(c.centres[0], c.centres[1], x) : 1
+  const pleinD = n > 1 ? part(c.centres[n - 1], c.centres[n - 2], x) : 1
+  const yG = g.yB - (g.yB - g.yT) * pleinG
+  const yD = g.yB - (g.yB - g.yT) * pleinD
+  const bordG = -4, bordD = c.L + 4
+  const og = (pg - g.fG) * (1 - pleinG) + bordG * pleinG
+  const od = (pd + g.fD) * (1 - pleinD) + bordD * pleinD
+  const debut = Math.min(bordG, og), fin = Math.max(bordD, od)
+
+  const f = (val: number) => val.toFixed(2)
+  return `M ${f(debut)} ${f(yG)}`
+    + ` L ${f(og)} ${f(yG)}`
+    + ` C ${f(og + g.fG * 0.48)} ${f(yG)} ${f(pg - g.fG * 0.48)} ${f(g.yT)} ${f(pg)} ${f(g.yT)}`
     + ` L ${f(pd)} ${f(g.yT)}`
-    + ` C ${f(pd + g.fD * 0.48)} ${f(g.yT)} ${f(od - g.fD * 0.48)} ${f(g.yB)} ${f(od)} ${f(g.yB)}`
-    + ` L ${f(c.L + 4)} ${f(g.yB)} L ${f(c.L + 4)} ${f(c.H + 4)} L -4 ${f(c.H + 4)} Z`
+    + ` C ${f(pd + g.fD * 0.48)} ${f(g.yT)} ${f(od - g.fD * 0.48)} ${f(yD)} ${f(od)} ${f(yD)}`
+    + ` L ${f(fin)} ${f(yD)}`
+    + ` L ${f(fin)} ${f(c.H + 4)} L ${f(debut)} ${f(c.H + 4)} Z`
 }
 
 /** Couverture de l'onde sous une abscisse : pleine sur le plateau, en cloche
@@ -184,7 +214,7 @@ export function OngletsGlissants<T extends string>({
     toile: null, avant: null, arriere: null, boutons: [],
     L: 0, H: 0, centres: [], demis: [], contenus: [],
     o1: { x: 0, v: 0 }, o2: { x: 0, v: 0 },
-    cible: 0, image: undefined, dernier: 0, index: 0,
+    cible: 0, image: undefined, dernier: 0, index: 0, premier: true,
   })
 
   // Sans tableau de dependances : la mesure tourne apres chaque rendu, ce qui
@@ -193,14 +223,26 @@ export function OngletsGlissants<T extends string>({
   // ne declenche jamais cette mesure.
   useLayoutEffect(() => {
     const c = ref.current
+    // CET EFFET S'EXECUTE AVANT CELUI QUI LANCE LE RESSORT — c'est la regle de
+    // React, les effets de mise en page passent devant. Donc s'il recalait
+    // l'onde a chaque fois, il la poserait sur l'arrivee AVANT que le ressort
+    // ne demarre : celui-ci n'aurait plus rien a animer, s'arreterait a la
+    // premiere image, et le fond sauterait d'un onglet a l'autre. C'etait le
+    // cas, et c'est exactement ce qu'on voyait.
+    //
+    // Sur un CHANGEMENT D'ONGLET, on laisse donc l'onde ou elle est : c'est de
+    // la qu'elle doit partir. Le recalage ne sert qu'aux autres cas — premier
+    // rendu, police qui arrive, fenetre redimensionnee — ou la cible a bouge
+    // sans qu'on ait rien clique.
+    const changementDOnglet = !c.premier && c.index !== index
     c.index = index
     // Le tableau de boutons est rempli par des rappels de ref, qui ne vident
     // rien quand la liste raccourcit. On le coupe a la bonne longueur, sinon
     // la peinture ecrirait sur des noeuds demontes.
     c.boutons.length = options.length
     mesurer(c)
-    // Au repos seulement : recaler pendant un vol couperait l'animation nette.
-    if (c.image === undefined) poser(c)
+    if (!changementDOnglet && c.image === undefined) poser(c)
+    c.premier = false
   })
 
   // Les largeurs bougent quand la police arrive : sans ce reobservateur, la
