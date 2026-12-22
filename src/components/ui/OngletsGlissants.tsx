@@ -1,26 +1,41 @@
-// Un groupe d'onglets dont le fond VOYAGE d'un onglet a l'autre.
+// Un groupe d'onglets dont le fond est une ONDE qui se deplace.
 //
-// POURQUOI UN SEUL ELEMENT MOBILE. Le fond actif etait jusqu'ici peint sur le
-// bouton selectionne : au changement, un fond disparaissait et un autre
-// apparaissait ailleurs. Deux elements differents n'ont rien a animer entre
-// eux. Ici le fond est un element unique, pose en absolu : il garde son
-// identite pendant tout le trajet, donc il peut se deplacer.
+// POURQUOI UNE ONDE PLUTOT QU'UNE PILULE. Une pilule qui glisse est une forme
+// rigide qu'on deplace : elle arrive identique a elle-meme, et le trajet n'est
+// qu'un changement de coordonnees. Ici le trace est RECALCULE a chaque image a
+// partir d'un ressort : la crete traine au depart, s'aplatit a la vitesse, se
+// couche dans le sens de sa course, depasse sa cible et se redresse. La forme
+// est le resultat du mouvement, pas un objet qu'on promene.
 //
-// SES DEUX BORDS NE PARTENT PAS ENSEMBLE. Le bord avant s'elance, le bord
-// arriere reste accroche a l'onglet qu'on quitte pendant 90 ms : la pilule
-// s'etire entre les deux, puis se retracte sur sa cible. C'est ce decalage,
-// et lui seul, qui fait lire un deplacement plutot qu'un saut.
+// LE SOMMET EST UN PLATEAU, PAS UNE POINTE, et c'est ce qui rend l'onde
+// utilisable. Un dome pur laisse les extremites du libelle sur ses pentes :
+// elles sont encrees en blanc alors que l'onde est deja redescendue sous
+// elles, et elles disparaissent sur le fond clair. Le plateau est MESURE sur
+// le contenu de l'onglet actif, donc « Comptes client » obtient un sommet plus
+// large que « Factures », et un libelle plus long un jour n'y changera rien.
 //
-// LES BORDS BOUGENT EN left/right, PAS EN transform. Un scaleX etirerait
-// aussi les angles arrondis et la pilule se deformerait au lieu de s'allonger.
-// C'est une propriete de mise en page, donc plus couteuse qu'une composition —
-// sur quatre onglets cela ne se mesure pas, et la contrepartie visuelle vaut
-// largement le prix.
+// LE LIBELLE S'ENCRE, IL NE BASCULE PAS. Sa couleur suit la hauteur de l'onde
+// juste au-dessous de lui : il blanchit pendant que la crete l'avale. En
+// dessous de 55 % de couverture il reste gris — sans ce seuil, un voisin
+// effleure par un flanc blanchirait a moitie sur du fond clair.
 //
-// RIEN ICI NE PEUT BLOQUER. Le clic change la valeur immediatement ; la pilule
-// ne fait que suivre. Si l'animation ne part pas — mouvement reduit, navigateur
-// ancien — l'onglet est quand meme selectionne, au meme instant.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+// RIEN ICI NE PEUT BLOQUER. Le clic change la valeur immediatement ; l'onde ne
+// fait que suivre. En mouvement reduit elle se pose directement sur la cible,
+// sans qu'aucune boucle ne demarre. Et si color-mix n'est pas connu du
+// navigateur, l'encrage progressif tombe sur le comportement d'avant : blanc
+// pour l'actif, gris pour les autres, au clic.
+//
+// AUCUN ETAT REACT PENDANT L'ANIMATION. La boucle ecrit directement dans le
+// DOM — l'attribut d du trace et une propriete CSS par onglet. Soixante rendus
+// React par seconde pour une valeur que personne d'autre ne lit couteraient
+// cher et n'apporteraient rien.
+//
+// TOUT CE QUI MUTE TIENT DANS UN SEUL OBJET, `ctx`, et les fonctions qui s'en
+// servent vivent HORS du composant. React interdit d'ecrire dans une
+// reference pendant le rendu ; passer l'objet en argument evite d'avoir a
+// capturer quoi que ce soit, et supprime du meme coup toute question de
+// fermeture perimee dans la boucle d'animation.
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 export interface OptionOnglet<T extends string> {
   val: T
@@ -41,122 +56,278 @@ interface Props<T extends string> {
   ariaLabel?: string
 }
 
+// Reglages arretes avec Clement le 2026-12-22, sur le prototype reglable.
+const RAIDEUR = 160        // ce qui tire la crete vers sa cible
+const AMORTI = 23          // ce qui la freine ; plus bas, elle oscillerait
+const EVASEMENT = 0.65     // pente des flancs, en part d'un demi-onglet
+const APLAT = 0.40         // de combien la crete s'ecrase a pleine vitesse
+const TRAINE = 0.40        // allongement du flanc arriere
+const EAU = 4              // epaisseur laissee au fond de la piste, en px
+const VITESSE_REF = 2600   // px/s au-dela desquels l'aplatissement est maximal
+const SEUIL_ENCRE = 0.55   // en deca, le libelle reste gris
+// La seconde onde suit en transparence sur un ressort plus mou. C'est elle qui
+// donne l'impression d'un volume d'eau plutot que d'une seule silhouette.
+const MOU_RAIDEUR = RAIDEUR * 0.55
+const MOU_AMORTI = AMORTI * 0.80
+
+interface Ctx {
+  toile: SVGSVGElement | null
+  avant: SVGPathElement | null
+  arriere: SVGPathElement | null
+  boutons: (HTMLButtonElement | null)[]
+  L: number; H: number
+  centres: number[]; demis: number[]; contenus: number[]
+  o1: { x: number; v: number }
+  o2: { x: number; v: number }
+  cible: number
+  image: number | undefined
+  dernier: number
+  index: number
+}
+
+interface Geometrie { p: number; fG: number; fD: number; yB: number; yT: number; h: number; hMax: number }
+
+function geometrie(c: Ctx, v: number): Geometrie {
+  const hMax = Math.max(0, c.H - EAU)
+  const rapide = Math.min(1, Math.abs(v) / VITESSE_REF)
+  const h = hMax * (1 - APLAT * rapide)
+  const flanc = Math.max(8, (c.demis[c.index] ?? 40) * EVASEMENT)
+  const traine = flanc * TRAINE * Math.max(-1, Math.min(1, v / VITESSE_REF))
+  return {
+    p: (c.contenus[c.index] ?? 30) + 7,
+    fG: Math.max(6, flanc + Math.max(0, traine)),
+    fD: Math.max(6, flanc + Math.max(0, -traine)),
+    yB: c.H - EAU,
+    yT: c.H - EAU - h,
+    h, hMax,
+  }
+}
+
+/** Un plateau encadre de deux flancs en cubique, ferme sur le bas de la piste.
+ *  Les flancs sont dissymetriques quand l'onde va vite : l'arriere s'allonge,
+ *  l'avant se redresse. C'est ce desequilibre qui fait lire une vague. */
+function tracer(c: Ctx, x: number, v: number): string {
+  const g = geometrie(c, v)
+  const pg = x - g.p, pd = x + g.p
+  const og = pg - g.fG, od = pd + g.fD
+  const f = (n: number) => n.toFixed(2)
+  return `M -4 ${f(g.yB)}`
+    + ` L ${f(og)} ${f(g.yB)}`
+    + ` C ${f(og + g.fG * 0.48)} ${f(g.yB)} ${f(pg - g.fG * 0.48)} ${f(g.yT)} ${f(pg)} ${f(g.yT)}`
+    + ` L ${f(pd)} ${f(g.yT)}`
+    + ` C ${f(pd + g.fD * 0.48)} ${f(g.yT)} ${f(od - g.fD * 0.48)} ${f(g.yB)} ${f(od)} ${f(g.yB)}`
+    + ` L ${f(c.L + 4)} ${f(g.yB)} L ${f(c.L + 4)} ${f(c.H + 4)} L -4 ${f(c.H + 4)} Z`
+}
+
+/** Couverture de l'onde sous une abscisse : pleine sur le plateau, en cloche
+ *  sur les flancs, et ecretee par le seuil pour ecarter les demi-teintes. */
+function encrage(c: Ctx, xTexte: number, x: number, v: number): number {
+  const g = geometrie(c, v)
+  if (g.hMax <= 0) return 0
+  const dx = xTexte - x
+  const hors = Math.abs(dx) - g.p
+  let couverture: number
+  if (hors <= 0) couverture = g.h / g.hMax
+  else {
+    const flanc = dx < 0 ? g.fG : g.fD
+    if (hors >= flanc) return 0
+    couverture = ((1 + Math.cos((Math.PI * hors) / flanc)) / 2) * (g.h / g.hMax)
+  }
+  return Math.max(0, Math.min(1, (couverture - SEUIL_ENCRE) / (1 - SEUIL_ENCRE)))
+}
+
+function peindre(c: Ctx) {
+  if (c.L <= 0 || c.H <= 0 || c.index < 0) return
+  c.avant?.setAttribute('d', tracer(c, c.o1.x, c.o1.v))
+  c.arriere?.setAttribute('d', tracer(c, c.o2.x, c.o2.v))
+  for (let j = 0; j < c.boutons.length; j++) {
+    c.boutons[j]?.style.setProperty('--encrage', encrage(c, c.centres[j] ?? 0, c.o1.x, c.o1.v).toFixed(3))
+  }
+}
+
+/** Trois mesures par onglet : son centre, sa demi-largeur — qui donne
+ *  l'echelle des flancs — et la demi-largeur de son CONTENU, qui seule dit
+ *  quelle portee doit etre a pleine hauteur. */
+function mesurer(c: Ctx) {
+  if (!c.toile) return
+  const cadre = c.toile.getBoundingClientRect()
+  const centres: number[] = [], demis: number[] = [], contenus: number[] = []
+  for (const b of c.boutons) {
+    if (!b) { centres.push(0); demis.push(40); contenus.push(30); continue }
+    const r = b.getBoundingClientRect()
+    const interieur = b.firstElementChild?.getBoundingClientRect()
+    centres.push(r.left - cadre.left + r.width / 2)
+    demis.push(r.width / 2)
+    contenus.push((interieur?.width ?? r.width * 0.6) / 2)
+  }
+  c.L = cadre.width; c.H = cadre.height
+  c.centres = centres; c.demis = demis; c.contenus = contenus
+  c.toile.setAttribute('viewBox', `0 0 ${cadre.width.toFixed(1)} ${cadre.height.toFixed(1)}`)
+  if (c.index >= 0) c.cible = centres[c.index] ?? 0
+}
+
+/** Recale l'onde sur sa cible sans animation. Sert a l'arrivee, au
+ *  redimensionnement et en mouvement reduit. */
+function poser(c: Ctx) {
+  c.o1 = { x: c.cible, v: 0 }
+  c.o2 = { x: c.cible, v: 0 }
+  peindre(c)
+}
+
 export function OngletsGlissants<T extends string>({
   options, valeur, onChange, taille = 'normale', className = '', ariaLabel,
 }: Props<T>) {
   const index = options.findIndex(o => o.val === valeur)
-  // Le sens decide quel bord mene et quel bord traine. Sans lui, la pilule
-  // s'etirerait toujours du meme cote et, une fois sur deux, sa traine
-  // partirait AVANT sa tete : elle se comprimerait au lieu de s'allonger.
-  //
-  // Il est pose AU CLIC, dans la meme fournee que le changement de valeur, et
-  // non deduit d'une reference comparee pendant le rendu : lire une reference
-  // en cours de rendu est justement ce que React interdit, parce que le
-  // resultat depend alors du nombre de rendus et non de ce que l'utilisateur
-  // a fait.
-  const [versLaDroite, setVersLaDroite] = useState(true)
-
-  // LA VAGUE. Pendant le trajet, la pilule n'est qu'une barre basse posee au
-  // fond de la piste ; arrivee, elle se dresse sur toute la hauteur de
-  // l'onglet choisi. Ce qui traverse l'ecran est donc discret, et c'est
-  // l'arrivee qui est haute.
-  //
-  // ELLE SE REDRESSE 70 MS AVANT LA FIN DU TRAJET, pas apres : la crete monte
-  // pendant que la barre finit sa course, et les deux mouvements n'en font
-  // qu'un. Attendre l'arret complet donnerait deux gestes qui se suivent.
-  const [enVoyage, setEnVoyage] = useState(false)
-  const minuteur = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => { if (minuteur.current) clearTimeout(minuteur.current) }, [])
-
-  function choisir(i: number, val: T) {
-    if (val === valeur) return
-    setVersLaDroite(i >= index)
-    setEnVoyage(true)
-    if (minuteur.current) clearTimeout(minuteur.current)
-    minuteur.current = setTimeout(() => setEnVoyage(false), 230)
-    onChange(val)
-  }
-
-  // Aucune option, ou une valeur hors liste : on ne dessine pas de pilule
-  // fantome. Les boutons restent utilisables, c'est le seul point qui compte.
-  if (options.length === 0) return null
-  const n = options.length
-  const piluleVisible = index >= 0
-
   const compacte = taille === 'compacte'
-  // Le bord qui MENE sort vite et freine ; celui qui TRAINE attend 90 ms puis
-  // rattrape. La traine finit donc apres la tete : la pilule arrive, puis se
-  // referme sur elle-meme.
-  const mene = '.3s cubic-bezier(.22,.9,.3,1)'
-  const traine = '.3s cubic-bezier(.4,0,.25,1) .09s'
-  const transition = versLaDroite
-    ? `right ${mene}, left ${traine}`
-    : `left ${mene}, right ${traine}`
+
+  const ref = useRef<Ctx>({
+    toile: null, avant: null, arriere: null, boutons: [],
+    L: 0, H: 0, centres: [], demis: [], contenus: [],
+    o1: { x: 0, v: 0 }, o2: { x: 0, v: 0 },
+    cible: 0, image: undefined, dernier: 0, index: 0,
+  })
+
+  // Sans tableau de dependances : la mesure tourne apres chaque rendu, ce qui
+  // coute quatre getBoundingClientRect et garantit que la crete suit un
+  // libelle qui change. La boucle d'animation ne provoquant aucun rendu, elle
+  // ne declenche jamais cette mesure.
+  useLayoutEffect(() => {
+    const c = ref.current
+    c.index = index
+    // Le tableau de boutons est rempli par des rappels de ref, qui ne vident
+    // rien quand la liste raccourcit. On le coupe a la bonne longueur, sinon
+    // la peinture ecrirait sur des noeuds demontes.
+    c.boutons.length = options.length
+    mesurer(c)
+    // Au repos seulement : recaler pendant un vol couperait l'animation nette.
+    if (c.image === undefined) poser(c)
+  })
+
+  // Les largeurs bougent quand la police arrive : sans ce reobservateur, la
+  // crete resterait calee sur les mesures faites avec la police de repli.
+  useEffect(() => {
+    const c = ref.current
+    if (!c.toile || typeof ResizeObserver === 'undefined') return
+    const obs = new ResizeObserver(() => {
+      mesurer(c)
+      if (c.image === undefined) poser(c)
+    })
+    obs.observe(c.toile)
+    return () => obs.disconnect()
+  }, [])
+
+  // ── Le ressort ──────────────────────────────────────────────────────────
+  // Pas fixe de 1/120 s : un pas variable rend un ressort instable des que
+  // l'onglet rame, et il se mettrait a osciller sans raison visible.
+  useEffect(() => {
+    const c = ref.current
+    if (index < 0) return
+    c.cible = c.centres[index] ?? c.cible
+
+    if (typeof window !== 'undefined'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      poser(c)
+      return
+    }
+
+    const avancer = (o: { x: number; v: number }, dt: number, k: number, a: number) => {
+      let reste = dt
+      while (reste > 0) {
+        const p = Math.min(1 / 120, reste)
+        o.v += (-k * (o.x - c.cible) - a * o.v) * p
+        o.x += o.v * p
+        reste -= p
+      }
+    }
+
+    const boucle = (horodatage: number) => {
+      const dt = Math.min(0.05, (horodatage - c.dernier) / 1000 || 0.016)
+      c.dernier = horodatage
+      avancer(c.o1, dt, RAIDEUR, AMORTI)
+      avancer(c.o2, dt, MOU_RAIDEUR, MOU_AMORTI)
+      peindre(c)
+
+      const pose = Math.abs(c.o1.x - c.cible) < 0.25 && Math.abs(c.o1.v) < 2
+        && Math.abs(c.o2.x - c.cible) < 0.25 && Math.abs(c.o2.v) < 2
+      if (pose) {
+        // On se cale exactement et on rend la main : une boucle qui tourne
+        // pour des dixiemes de pixel ne montre rien et consomme pour rien.
+        poser(c)
+        c.image = undefined
+        return
+      }
+      c.image = requestAnimationFrame(boucle)
+    }
+
+    if (c.image === undefined) {
+      c.dernier = performance.now()
+      c.image = requestAnimationFrame(boucle)
+    }
+    return () => {
+      if (c.image !== undefined) cancelAnimationFrame(c.image)
+      c.image = undefined
+    }
+  }, [index])
+
+  // Aucune option : on ne dessine rien. Les hooks ci-dessus ont tous ete
+  // appeles, donc leur nombre ne depend pas de ce retour.
+  if (options.length === 0) return null
 
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      // UNE GRILLE, ET NON UN FLEX — la pilule en depend entierement.
-      //
-      // En flex, `flex: 1 1 0` ne donne PAS des colonnes egales : `min-width`
-      // vaut `auto`, donc l'onglet le plus large est plancheé a la largeur de
-      // son texte pendant que les autres recoivent un quart du conteneur. La
-      // pilule, elle, fait exactement un quart — d'ou le decalage, et le
-      // libelle « Comptes client » qui depassait de son fond.
-      //
-      // `grid-auto-columns: 1fr` dans une grille a largeur automatique donne
-      // a TOUTES les colonnes la taille de la plus large. La pilule retombe
-      // alors pile sur l'onglet actif, sans la moindre mesure au pixel.
+      // UNE GRILLE, ET NON UN FLEX. En flex, `flex: 1 1 0` ne donne pas des
+      // colonnes egales : `min-width` vaut `auto`, donc l'onglet le plus large
+      // est plancheé a la largeur de son texte pendant que les autres se
+      // partagent le reste. `grid-auto-columns: 1fr` dans une grille a largeur
+      // automatique donne a TOUTES les colonnes la taille de la plus large.
       //
       // 1fr et non minmax(0, 1fr) : l'utilitaire Tailwind auto-cols-fr produit
       // le second, qui autorise une colonne a passer SOUS la largeur de son
-      // texte — le libelle serait alors rogne. D'ou le style en clair.
+      // texte — le libelle serait alors rogne.
       style={{ gridAutoFlow: 'column', gridAutoColumns: '1fr' }}
-      className={`relative inline-grid bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
+      className={`onglets-onde relative inline-grid bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
     >
-      {piluleVisible && (
-        <span
-          aria-hidden
-          className="absolute rounded-md bg-ockham-teal pointer-events-none"
-          style={{
-            // Le BAS ne bouge jamais : la vague court au fond de la piste et
-            // se dresse sur place. Si le haut ET le bas se pincaient vers le
-            // centre, la barre passerait sous le libelle pendant le trajet et
-            // le texte blanc se retrouverait sur fond blanc.
-            //
-            // 62 % plutot qu'une valeur en pixels : la meme regle vaut pour la
-            // barre normale et pour la compacte, qui n'ont pas la meme hauteur.
-            top: enVoyage ? '62%' : 4,
-            bottom: 4,
-            left: `calc(4px + (100% - 8px) * ${index / n})`,
-            right: `calc(4px + (100% - 8px) * ${(n - 1 - index) / n})`,
-            transition: `${transition}, top ${enVoyage
-              ? '.12s cubic-bezier(.4,0,1,1)'
-              : '.26s cubic-bezier(.34,1.35,.5,1)'}`,
-          }}
-        />
-      )}
+      <span aria-hidden className="absolute inset-1 rounded-md overflow-hidden pointer-events-none">
+        <svg
+          ref={el => { ref.current.toile = el }}
+          preserveAspectRatio="none"
+          className="block w-full h-full"
+        >
+          <path ref={el => { ref.current.arriere = el }} d="" className="fill-ockham-teal opacity-30" />
+          <path ref={el => { ref.current.avant = el }} d="" className="fill-ockham-teal" />
+        </svg>
+      </span>
       {options.map((o, i) => {
         const actif = o.val === valeur
-        // LE TEXTE N'EST BLANC QU'UNE FOIS LA VAGUE DRESSEE. Pendant le
-        // trajet la pilule est une barre basse : un libelle deja blanc
-        // flotterait sur le fond clair de la barre, illisible le temps du
-        // deplacement. Il s'encre donc quand la crete le rejoint.
-        const actifPose = actif && !enVoyage
         return (
           <button
             key={o.val}
+            ref={el => { ref.current.boutons[i] = el }}
             type="button"
-            onClick={() => choisir(i, o.val)}
+            onClick={() => onChange(o.val)}
             title={o.title}
             aria-pressed={actif}
-            className={`relative z-[1] flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition-colors cursor-pointer ${
+            // Les couleurs ecrites ici sont le REPLI : si color-mix n'est pas
+            // connu, la regle .onglets-onde de index.css ne s'applique pas et
+            // on retrouve exactement le comportement d'avant — blanc pour
+            // l'actif, gris pour les autres, au clic.
+            // PAS DE transition-colors ICI. La couleur est reecrite a chaque
+            // image par la boucle : une transition par-dessus relancerait son
+            // chrono soixante fois par seconde, et le libelle trainerait
+            // derriere l'onde au lieu de s'encrer avec elle.
+            className={`onglet-onde relative z-[1] flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold cursor-pointer ${
               compacte ? 'px-2.5 py-1.5 text-[11px]' : 'px-4 py-1.5 text-xs'
-            } ${actifPose ? 'text-white' : 'text-gray-500 hover:text-gray-700'}`}
+            } ${actif ? 'text-white' : 'text-gray-500 hover:text-gray-700'}`}
           >
-            {o.icon}
-            {o.label}
+            {/* Un seul enfant, et c'est LUI que la mesure prend pour calibrer
+                le plateau de la crete : il doit epouser le contenu, pas le
+                remplissage du bouton. */}
+            <span className="inline-flex items-center gap-1.5">
+              {o.icon}
+              {o.label}
+            </span>
           </button>
         )
       })}

@@ -82,6 +82,29 @@
   animation-delay: 0.04s;
 }
 
+/* L'ENCRAGE DU LIBELLE SOUS L'ONDE — voir OngletsGlissants.
+ *
+ * La couleur du libelle suit la hauteur de l'onde juste au-dessous de lui :
+ * il blanchit PENDANT que la crete l'avale, au lieu de basculer d'un coup.
+ * La boucle d'animation ecrit --encrage sur chaque bouton, entre 0 et 1.
+ *
+ * DEUX SELECTEURS DE CLASSE, ET C'EST VOLONTAIRE : .onglets-onde .onglet-onde
+ * pese plus lourd que l'utilitaire text-white pose sur le bouton, donc cette
+ * regle gagne quel que soit l'ordre d'injection de Tailwind. Compter sur cet
+ * ordre serait compter sur un detail d'outil.
+ *
+ * ET C'EST AUSSI LE REPLI : un navigateur qui ignore color-mix rend la
+ * declaration invalide, les utilitaires reprennent la main, et on retrouve
+ * exactement le comportement d'avant — blanc pour l'actif, gris pour les
+ * autres, au clic. Rien ne devient illisible.
+ */
+.onglets-onde .onglet-onde {
+  color: color-mix(in oklab, #64748B, #FFFFFF calc(var(--encrage, 0) * 100%));
+}
+.onglets-onde .onglet-onde:hover {
+  color: color-mix(in oklab, #334155, #FFFFFF calc(var(--encrage, 0) * 100%));
+}
+
 /* ARRIVEE SUR UNE ENTREE DU MENU — seule l'icone bouge.
  *
  * Une premiere version faisait GLISSER le fond de l'entree active d'une
