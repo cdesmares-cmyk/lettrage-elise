@@ -22,6 +22,7 @@ import { IcLoader } from '../Icones'
 import type { EnvoiAuto } from '../../hooks/useRelances'
 import type { CommentaireFacture, StatutFacture } from '../../types/client'
 import { BadgeStatutFacture } from '../BadgeStatutFacture'
+import { NumeroPiece } from '../NumeroPiece'
 import { STATUTS_FACTURE } from '../../lib/statutsFacture'
 
 interface SauvegarderComData {
@@ -46,6 +47,9 @@ interface FactureLigne {
   montant_ttc: number
   reste_du: number
   statut_facture: StatutFacture | null
+  /** Lien vers le PDF chez Axonaut. Absent sur les factures qui n'en ont
+   *  pas — anciennes, ou saisies hors synchro. */
+  axonaut_pdf_url: string | null
 }
 
 function euros(n: number) {
@@ -82,7 +86,7 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
     if (!envoi || cache.has(envoi.cle)) return
     supabase
       .from('v_factures_avec_reste_du')
-      .select('numero_piece, montant_ttc, reste_du, statut_facture')
+      .select('numero_piece, montant_ttc, reste_du, statut_facture, axonaut_pdf_url')
       .in('numero_piece', envoi.numeros)
       .then(({ data }) => {
         setCache(prev => new Map(prev).set(envoi.cle, (data ?? []) as FactureLigne[]))
@@ -184,7 +188,24 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
                 <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-500 flex-shrink-0">
                   Relance
                 </span>
-                <span className="text-[11px] text-gray-400 font-mono">{envoi.contact_email ?? '—'}</span>
+                {/* SUR UN REBOND, LE GESTE SUIVANT EST TOUJOURS LE MEME :
+                    aller corriger l'adresse. Le clic y mene directement, au
+                    lieu des trois etapes d'avant — fermer, retrouver le
+                    client, ouvrir son onglet Contacts. */}
+                {envoi.contact_email
+                  ? <button
+                      type="button"
+                      onClick={() => navigate(`/compte-client?client=${encodeURIComponent(envoi.code_client)}&onglet=contacts`)}
+                      title="Ouvrir les contacts de ce client"
+                      className="group inline-flex items-center gap-1.5 text-[11px] text-gray-400 font-mono cursor-pointer transition-colors hover:text-ockham-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal rounded"
+                    >
+                      {envoi.contact_email}
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                           className="opacity-0 transition-opacity group-hover:opacity-100">
+                        <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
+                      </svg>
+                    </button>
+                  : <span className="text-[11px] text-gray-400 font-mono">—</span>}
                 {envoi.statut !== 'envoye' && (
                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 flex-shrink-0">
                     {envoi.statut === 'bounce' ? 'Rebond' : 'Erreur'}
@@ -221,7 +242,12 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
                   if (!f && !chargement) {
                     return (
                       <tr key={n} className="[&>td]:border-b [&>td]:border-gray-50">
-                        <td className="px-5 py-2.5 font-mono text-[12px] font-bold text-ockham-teal-dark">{n}</td>
+                        {/* Meme regle que les lignes normales : aucun numero
+                            en teal ne reste purement decoratif. Sans facture
+                            a ouvrir, il se copie. */}
+                        <td className="px-5 py-2.5">
+                          <NumeroPiece numero={n} className="font-mono text-[12px] font-bold text-ockham-teal-dark" />
+                        </td>
                         <td colSpan={5} className="px-3 py-2.5 text-[11px] text-gray-400 italic">Facture introuvable</td>
                       </tr>
                     )
@@ -236,7 +262,30 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
                     <Fragment key={n}>
                       <tr className="[&>td]:border-b [&>td]:border-gray-50 hover:bg-gray-50/60 transition-colors">
                         <td className="px-5 py-2.5">
-                          <span className="font-mono text-[12px] font-bold text-ockham-teal-dark">{n}</span>
+                          {/* LE NUMERO ETAIT EN TEAL ET INERTE : il avait
+                              l'apparence d'un lien sans en etre un, ce qui
+                              apprend a ne plus essayer de cliquer.
+
+                              Avec un PDF, il ouvre la facture. Sans PDF, il se
+                              copie — l'interaction que NumeroPiece porte
+                              partout ailleurs dans l'application. Dans les deux
+                              cas le teal tient sa promesse ; il ne reste aucune
+                              version purement decorative. */}
+                          {f.axonaut_pdf_url
+                            ? <a
+                                href={f.axonaut_pdf_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Ouvrir le PDF de la facture dans un nouvel onglet"
+                                className="group inline-flex items-center gap-1.5 font-mono text-[12px] font-bold text-ockham-teal-dark hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal rounded"
+                              >
+                                {n}
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                                     className="opacity-40 transition-opacity group-hover:opacity-100">
+                                  <path d="M7 17L17 7" /><path d="M8 7h9v9" />
+                                </svg>
+                              </a>
+                            : <NumeroPiece numero={n} className="font-mono text-[12px] font-bold text-ockham-teal-dark" />}
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{euros(f.montant_ttc)}</td>
                         <td className="px-3 py-2.5 text-right">
