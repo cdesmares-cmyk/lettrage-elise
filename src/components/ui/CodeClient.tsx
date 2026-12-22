@@ -1,15 +1,22 @@
 // La capsule du code client, une fois pour toutes.
 //
-// POURQUOI UN COMPOSANT POUR SI PEU. La meme donnee etait dessinee de trois
-// facons selon l'ecran : capsule teal sur fond clair dans Compte client, texte
-// nu avec un chevron au survol dans la liste des relances, texte souligne dans
-// le journal du robot. Trois apparences pour un meme objet, donc trois choses
-// a reconnaitre la ou il n'y en a qu'une — et trois endroits a corriger a
-// chaque retouche, dont au moins un serait oublie.
+// POURQUOI UN COMPOSANT POUR SI PEU. La meme donnee etait dessinee de cinq
+// facons : capsule teal sur fond clair dans Compte client, texte nu avec un
+// chevron au survol dans la liste des relances, texte souligne dans le journal
+// du robot, et deux variantes sur navy dans les en-tetes de modals. Cinq
+// apparences pour un meme objet, donc cinq choses a reconnaitre la ou il n'y
+// en a qu'une — et cinq endroits a corriger a chaque retouche, dont plusieurs
+// seraient oublies.
 //
 // Regle posee par Clement le 2026-12-22 : une structure de ligne identique sur
 // des elements identiques. Un composant partage est la seule forme qui
 // l'empeche de rediverger.
+//
+// AUCUNE FLECHE, ET C'EST UN CORRECTIF. Il y en avait une, masquee au repos
+// par opacity-0 — mais une fleche transparente OCCUPE QUAND MEME SA PLACE :
+// la capsule cliquable etait plus large que la capsule simple, pour un signe
+// que personne ne voyait. Le changement de couleur au survol dit deja qu'il
+// se passe quelque chose, et il ne coute pas un pixel.
 //
 // AVEC OU SANS LIEN, SELON CE QUE FAIT DEJA LA LIGNE. Dans Compte client, la
 // ligne entiere deplie les factures du client : le code n'y est qu'un
@@ -23,16 +30,31 @@ interface Props {
   /** Rend la capsule cliquable vers la fiche du client. A laisser faux quand
    *  la ligne qui la porte mene deja a ce client. */
   lien?: boolean
+  /** « sombre » pour les en-tetes navy des modals, ou le teal clair ne
+   *  passerait pas. Meme objet, meme forme, deux fonds. */
+  ton?: 'clair' | 'sombre'
   className?: string
 }
 
-const CAPSULE = 'inline-flex items-center gap-1 font-mono text-xs font-bold text-ockham-teal bg-ockham-teal-muted px-2 py-0.5 rounded whitespace-nowrap'
+const FORME = 'inline-flex items-center font-mono text-xs font-bold px-2 py-0.5 rounded whitespace-nowrap'
 
-export function CodeClient({ code, lien = false, className = '' }: Props) {
+const TONS = {
+  clair: {
+    repos: 'text-ockham-teal bg-ockham-teal-muted border border-transparent',
+    survol: 'hover:bg-ockham-teal/20 hover:border-ockham-teal/30',
+  },
+  sombre: {
+    repos: 'text-white/50 bg-white/10 border border-white/10',
+    survol: 'hover:bg-ockham-teal/20 hover:text-ockham-teal hover:border-ockham-teal/30',
+  },
+}
+
+export function CodeClient({ code, lien = false, ton = 'clair', className = '' }: Props) {
   const navigate = useNavigate()
+  const t = TONS[ton]
 
   if (!lien) {
-    return <span className={`${CAPSULE} ${className}`}>{code}</span>
+    return <span className={`${FORME} ${t.repos} ${className}`}>{code}</span>
   }
 
   return (
@@ -44,15 +66,9 @@ export function CodeClient({ code, lien = false, className = '' }: Props) {
       // a la fois.
       onClick={e => { e.stopPropagation(); navigate(`/compte-client?client=${encodeURIComponent(code)}`) }}
       title="Ouvrir la fiche de ce client"
-      className={`${CAPSULE} group cursor-pointer transition-colors hover:bg-ockham-teal/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal ${className}`}
+      className={`${FORME} ${t.repos} ${t.survol} cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal ${className}`}
     >
       {code}
-      {/* Un indice de 9 px : toute la capsule clique, la fleche ne fait que
-          le dire. En faire la cible donnerait quelque chose d'invisable. */}
-      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-           className="opacity-0 transition-opacity group-hover:opacity-100">
-        <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
-      </svg>
     </button>
   )
 }

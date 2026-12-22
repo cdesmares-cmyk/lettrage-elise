@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
 import { etatVue, SEUIL_SANS_SUITE_DEFAUT } from '../../hooks/useRelances'
 import { NumeroPiece } from '../NumeroPiece'
+import { CodeClient } from '../ui/CodeClient'
 import type { Relance, StatutRelance, LettrageRelance } from '../../hooks/useRelances'
 import type { CommentaireFacture, StatutFacture } from '../../types/client'
 import { useAppData } from '../../contexts/AppDataContext'
@@ -275,21 +276,8 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
             <div className="min-w-0">
               <h2 className="text-base font-bold text-white truncate">{nomClient}</h2>
               <div className="flex items-center gap-2 mt-1">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/compte-client?client=${encodeURIComponent(relance.code_client)}`)}
-                  title="Ouvrir la fiche de ce client"
-                  className="group inline-flex items-center gap-1.5 font-mono text-[11px] text-white/50 bg-white/10 border border-white/10 px-1.5 py-0.5 rounded cursor-pointer transition-colors hover:bg-ockham-teal/20 hover:text-ockham-teal hover:border-ockham-teal/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
-                >
-                  {relance.code_client}
-                  {/* La fleche est un INDICE, pas la cible : toute la capsule
-                      clique. Un chevron de 8 px serait une cible impossible a
-                      viser, et on finirait par cliquer a cote sans comprendre. */}
-                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-                       className="opacity-50 transition-all group-hover:opacity-100 group-hover:-translate-y-px group-hover:translate-x-px">
-                    <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
-                  </svg>
-                </button>
+                {/* Meme capsule que les listes, sur fond navy. */}
+                <CodeClient code={relance.code_client} lien ton="sombre" />
                 {relance.envoyee_le && (
                   <span className="text-[11px] text-white/50">
                     Envoyée le {new Date(relance.envoyee_le).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
