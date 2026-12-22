@@ -259,9 +259,9 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
       )}
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onFermer}>
-        <div className="absolute inset-0 bg-ockham-navy/50" />
+        <div className="animate-voile absolute inset-0 bg-ockham-navy/50" />
         <div
-          className="relative bg-white rounded-2xl shadow-2xl flex flex-col w-full max-w-3xl max-h-[88vh] overflow-hidden"
+          className="animate-fenetre-rebond relative bg-white rounded-2xl shadow-2xl flex flex-col w-full max-w-3xl max-h-[88vh] overflow-hidden"
           onClick={e => e.stopPropagation()}
         >
           {/* En-tête navy */}

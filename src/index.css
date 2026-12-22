@@ -152,6 +152,38 @@
   animation: icone-arrivee 0.3s cubic-bezier(0.34, 1.3, 0.5, 1);
 }
 
+/* OUVERTURE AVEC REBOND — la variante vive de animate-fenetre.
+ *
+ * animate-fenetre depasse sa taille une fois et se pose : c'est juste, c'est
+ * calme, et c'est ce qu'il faut pour une fenetre qu'on ouvre pour travailler
+ * dedans longtemps. Celle-ci en fait un peu plus — elle depasse, revient trop
+ * court, puis se cale. Trois temps au lieu de deux.
+ *
+ * LE REBOND EST DANS LE RETOUR, PAS DANS L'ALLER. C'est ce qui le garde
+ * leger : un depassement a 102,5 % puis un retrait a 99,5 %, soit trois
+ * pixels sur une fenetre de 700. On le sent, on ne le voit pas — un rebond
+ * qu'on voit devient un gadget et agace des la dixieme ouverture.
+ *
+ * L'OPACITE EST PLEINE A 40 %, bien avant la fin du mouvement. La fenetre
+ * finit donc de se poser alors qu'elle est deja entierement lisible : on peut
+ * commencer a lire pendant qu'elle s'installe, au lieu d'attendre.
+ *
+ * backwards et non both, pour la raison ecrite sur animate-fenetre : un
+ * transform retenu ferait de la fenetre le referent de tous ses descendants
+ * en position: fixed.
+ */
+@keyframes fenetre-rebond {
+  0%   { opacity: 0; transform: scale(0.92) translateY(12px); }
+  40%  { opacity: 1; }
+  55%  { transform: scale(1.025) translateY(-3px); }
+  78%  { transform: scale(0.995) translateY(1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-fenetre-rebond {
+  animation: fenetre-rebond 0.42s ease-out backwards;
+  animation-delay: 0.04s;
+}
+
 /* OUVERTURE D'UN TIROIR LATERAL — il glisse depuis son bord.
  *
  * PAS LE MEME MOUVEMENT QUE LA FENETRE, et ce n'est pas une inconsistance.

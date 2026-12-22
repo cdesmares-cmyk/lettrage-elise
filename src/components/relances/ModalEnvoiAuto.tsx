@@ -130,10 +130,13 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
 
   const TH = 'text-[10px] font-bold text-gray-500 uppercase tracking-wider py-3'
 
+  // Le voile part le premier : le fond s'assombrit avant que la fenetre
+  // n'arrive, donc elle a ou se poser. Rien ne joue a la fermeture — le
+  // composant est demonte, et refermer doit rester instantane.
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    <div className="animate-voile fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
          onClick={e => { if (e.target === e.currentTarget) onFermer() }}>
-      <div className="relative bg-white rounded-2xl shadow-2xl flex flex-col w-full max-w-3xl max-h-[88vh] overflow-hidden"
+      <div className="animate-fenetre-rebond relative bg-white rounded-2xl shadow-2xl flex flex-col w-full max-w-3xl max-h-[88vh] overflow-hidden"
            onClick={e => e.stopPropagation()}>
 
         {/* En-tête navy — identique au modal des relances manuelles */}
