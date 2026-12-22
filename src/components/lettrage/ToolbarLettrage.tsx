@@ -90,8 +90,16 @@ export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, date
       {/* Ligne 2 : filtres + bouton lettrage auto */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {/* Sept onglets, dont un bien plus long que les autres : en largeurs
-            egales la barre ferait 1 300 px. D'ou « contenu », que l'onde
-            accepte sans rien y perdre puisqu'elle mesure chaque onglet.
+            egales la barre ferait 1 300 px. D'ou « repartie », qui laisse a
+            chacun sa largeur propre et lui ajoute une part du reste de la
+            ligne — l'onde l'accepte sans rien y perdre puisqu'elle mesure
+            chaque onglet.
+
+            PAS DE min-w-0 AVEC flex-1. La largeur minimale automatique est ce
+            qui PLANCHE la barre a la largeur de ses sept onglets : sans elle,
+            une fenetre etroite les ferait deborder du cadre arrondi. Avec
+            elle, c'est le bouton « Lettrage auto » qui passe a la ligne grace
+            au flex-wrap du parent — la degradation se voit, mais rien ne casse.
 
             Les deux signes passent par « indicateur » et non par « badge » :
             leurs couleurs portent un sens — orange pour « il y a des lignes de
@@ -100,8 +108,9 @@ export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, date
         <OngletsGlissants
           valeur={filtre}
           onChange={onFiltre}
-          largeur="contenu"
-          taille="compacte"
+          largeur="repartie"
+          taille="large"
+          className="flex-1"
           ariaLabel="Filtre des opérations"
           options={FILTRES.map(f => ({
             val: f.val,
@@ -117,7 +126,7 @@ export function ToolbarLettrage({ recherche, onRecherche, filtre, onFiltre, date
         {!!nbDetections && nbDetections > 0 && (
           <button
             onClick={onLettrageAuto}
-            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-ockham-navy hover:bg-ockham-navy/90 px-3 py-1 rounded-md transition-colors flex-shrink-0"
+            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-ockham-navy hover:bg-ockham-navy/90 px-3 py-2 rounded-md transition-colors flex-shrink-0"
           >
             <IcFlash size={11} />
             Lettrage auto

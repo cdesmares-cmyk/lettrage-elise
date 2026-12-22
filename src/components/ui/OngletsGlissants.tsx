@@ -58,8 +58,10 @@ interface Props<T extends string> {
   options: OptionOnglet<T>[]
   valeur: T
   onChange: (v: T) => void
-  /** « compacte » pour une barre secondaire, dans une barre d'outils chargee. */
-  taille?: 'normale' | 'compacte'
+  /** « compacte » pour une barre secondaire dans une barre d'outils chargee,
+   *  « large » pour une barre qui COMMANDE l'ecran et doit se lire comme un
+   *  choix a faire plutot que comme un reglage de plus. */
+  taille?: 'normale' | 'compacte' | 'large'
   /** « egale » donne a tous les onglets la largeur du plus large : une barre
    *  nette, qui convient a quatre libelles de longueurs voisines.
    *
@@ -67,11 +69,17 @@ interface Props<T extends string> {
    *  libelle est beaucoup plus long que les autres — sept onglets alignes sur
    *  « Autres virements percus » feraient une barre de 1 300 px.
    *
+   *  « repartie » part de « contenu » et distribue le reste de la ligne a
+   *  parts egales : chaque onglet garde sa largeur propre PLUS une part du
+   *  surplus. C'est le mode d'une barre qui commande l'ecran — elle occupe sa
+   *  ligne au lieu de laisser du vide a sa droite, sans pour autant aligner
+   *  six libelles courts sur un long.
+   *
    *  L'EGALITE N'EST PLUS UNE CONTRAINTE TECHNIQUE. Elle l'etait du temps ou
    *  la pilule se placait par fractions de la barre ; depuis que l'onde mesure
    *  chaque onglet, des largeurs differentes ne la genent plus du tout. C'est
    *  devenu un choix de mise en page, rien d'autre. */
-  largeur?: 'egale' | 'contenu'
+  largeur?: 'egale' | 'contenu' | 'repartie'
   className?: string
   /** Lu par les lecteurs d'ecran a la place d'un titre visible. */
   ariaLabel?: string
@@ -230,7 +238,6 @@ export function OngletsGlissants<T extends string>({
   className = '', ariaLabel,
 }: Props<T>) {
   const index = options.findIndex(o => o.val === valeur)
-  const compacte = taille === 'compacte'
 
   const ref = useRef<Ctx>({
     toile: null, avant: null, arriere: null, boutons: [],
@@ -350,8 +357,14 @@ export function OngletsGlissants<T extends string>({
       // 1fr et non minmax(0, 1fr) : l'utilitaire Tailwind auto-cols-fr produit
       // le second, qui autorise une colonne a passer SOUS la largeur de son
       // texte — le libelle serait alors rogne.
+      //
+      // « repartie » passe en flex de niveau bloc pour pouvoir grandir dans la
+      // ligne qui l'accueille ; « contenu » reste en inline-flex et s'ajuste a
+      // ses onglets.
       style={largeur === 'egale' ? { gridAutoFlow: 'column', gridAutoColumns: '1fr' } : undefined}
-      className={`onglets-onde relative ${largeur === 'egale' ? 'inline-grid' : 'inline-flex'} bg-white border border-gray-200 rounded-lg p-1 gap-0 ${className}`}
+      className={`onglets-onde relative bg-white border border-gray-200 rounded-lg p-1 gap-0 ${
+        largeur === 'egale' ? 'inline-grid' : largeur === 'repartie' ? 'flex' : 'inline-flex'
+      } ${className}`}
     >
       <span aria-hidden className="absolute inset-1 rounded-md overflow-hidden pointer-events-none">
         <svg
@@ -382,7 +395,16 @@ export function OngletsGlissants<T extends string>({
             // chrono soixante fois par seconde, et le libelle trainerait
             // derriere l'onde au lieu de s'encrer avec elle.
             className={`onglet-onde relative z-[1] flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold cursor-pointer ${
-              compacte ? 'px-2.5 py-1.5 text-[11px]' : 'px-4 py-1.5 text-xs'
+              taille === 'compacte' ? 'px-2.5 py-1.5 text-[11px]'
+                : taille === 'large' ? 'px-4 py-2.5 text-[12.5px]'
+                : 'px-4 py-1.5 text-xs'
+            } ${
+              // GROW SANS BASE A ZERO. `grow basis-auto` laisse a l'onglet sa
+              // largeur de contenu et lui ajoute une part egale du reste.
+              // `flex-1` ramenerait la base a 0 et on retomberait sur des
+              // colonnes egales, ou « Autres virements percus » dicterait sa
+              // largeur a tous les autres.
+              largeur === 'repartie' ? 'grow basis-auto' : ''
             } ${actif ? 'text-white' : 'text-gray-500 hover:text-gray-700'}`}
           >
             {/* Un seul enfant, et c'est LUI que la mesure prend pour calibrer
