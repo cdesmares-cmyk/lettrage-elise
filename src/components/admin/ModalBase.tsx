@@ -17,8 +17,13 @@ export function ModalBase({ titre, onClose, children, largeur = 'max-w-2xl', ico
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className={`relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full ${largeur} max-h-[90vh] flex flex-col`}>
+      {/* CE SOCLE PORTE DIX FENETRES — suivi de procedure, gestion des
+          ressources, journal, integrations, Mon entreprise… Elles
+          apparaissaient toutes sechement. L'animer ici les sert toutes d'un
+          coup, et surtout elle ne peut plus diverger d'une fenetre a l'autre.
+          Rien ne joue a la fermeture : le composant est demonte. */}
+      <div className="animate-voile absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className={`animate-fenetre-rebond relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full ${largeur} max-h-[90vh] flex flex-col`}>
         <div className="flex items-center justify-between px-6 py-4 flex-shrink-0 rounded-t-2xl"
           style={{ background: '#0E1A2B' }}>
           <div className="flex items-center gap-3">

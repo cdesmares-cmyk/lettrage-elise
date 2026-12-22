@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import type { ProcedureLigne } from '../../hooks/useProcedures'
 import { Pagination } from '../Pagination'
+import { CodeClient } from '../ui/CodeClient'
 
 // ─── Couleurs et labels — identiques à PanneauOptions.tsx ────────────────────
 const STATUT: Record<string, { label: string; badge: string }> = {
@@ -128,17 +129,26 @@ export function ListeProcedures({ lignes, chargement, onOuvrirDetail }: Props) {
   const nbPages       = Math.ceil(lignesTri.length / PAGE_SIZE)
   const lignesPage    = lignesTri.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
+  // L'EN-TETE ETAIT UN BANDEAU NAVY PLEINE LARGEUR, et c'etait la seule
+  // exception de l'application : partout ailleurs — Compte client, Relances,
+  // Nettoyage — il est gris clair avec des libelles gris en majuscules.
+  //
+  // Le navy est reserve aux EN-TETES DE FENETRES. Pose sur un tableau de page,
+  // il fait lire celui-ci comme une fenetre ouverte dans l'ecran, et le regard
+  // s'arrete sur l'en-tete au lieu d'aller aux lignes — exactement l'inverse
+  // de ce qu'on demande a un en-tete de tableau.
   const thSort = (col: ColSort, label: string, align: 'left' | 'right' | 'center' = 'left') => {
     const actif = colSort === col
     const fleche = actif ? (dirSort === 'asc' ? ' ↑' : ' ↓') : ' ↕'
     return (
       <th
         onClick={() => handleSort(col)}
-        className={`px-4 py-3 text-[11px] font-semibold cursor-pointer select-none text-${align}`}
-        style={{ color: actif ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)' }}
+        className={`px-4 py-3 text-[10px] font-bold uppercase tracking-wider cursor-pointer select-none transition-colors text-${align} ${
+          actif ? 'text-ockham-teal' : 'text-gray-400 hover:text-gray-600'
+        }`}
       >
         {label}
-        <span style={{ fontSize: 9, opacity: actif ? 1 : 0.35, marginLeft: 2 }}>{fleche}</span>
+        <span className={`text-[9px] ml-0.5 ${actif ? 'text-ockham-teal' : 'text-gray-300'}`}>{fleche}</span>
       </th>
     )
   }
@@ -149,7 +159,7 @@ export function ListeProcedures({ lignes, chargement, onOuvrirDetail }: Props) {
         <div className="px-4 py-2.5 border-b border-gray-50">
           <div className="h-7 w-40 bg-gray-100 rounded-lg animate-pulse" />
         </div>
-        <div className="h-10" style={{ background: '#0E1A2B' }} />
+        <div className="h-10 bg-gray-50/60 border-b border-gray-100" />
         {[1, 2, 3].map(i => <div key={i} className="h-12 border-b border-gray-50 animate-pulse" />)}
       </div>
     )
@@ -244,7 +254,7 @@ export function ListeProcedures({ lignes, chargement, onOuvrirDetail }: Props) {
         <>
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ background: '#0E1A2B' }}>
+              <tr className="bg-gray-50/60 border-b border-gray-100">
                 {thSort('codeClient',        'Code client',         'left')}
                 {thSort('nom',               'Nom',                 'left')}
                 {thSort('encours',           'Encours',             'right')}
@@ -259,7 +269,10 @@ export function ListeProcedures({ lignes, chargement, onOuvrirDetail }: Props) {
                 return (
                   <tr key={l.alerteId} onClick={() => onOuvrirDetail(l)} className="hover:bg-gray-50 cursor-pointer transition-colors">
                     <td className="px-4 py-3.5">
-                      <span className="font-mono text-[11px] text-gray-400">{l.codeClient}</span>
+                      {/* Avec lien : la ligne ouvre le SUIVI DE LA PROCEDURE,
+                          pas la fiche client. Le code est donc le seul chemin
+                          vers le compte, comme dans les listes de relances. */}
+                      <CodeClient code={l.codeClient} lien />
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="font-semibold text-gray-800">{l.nom}</span>

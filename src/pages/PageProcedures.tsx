@@ -3,6 +3,7 @@ import { useProcedures } from '../hooks/useProcedures'
 import { ListeProcedures } from '../components/procedures/ListeProcedures'
 import { ModalSuiviProcedure } from '../components/procedures/ModalSuiviProcedure'
 import type { ProcedureLigne } from '../hooks/useProcedures'
+import { OngletsGlissants } from '../components/ui/OngletsGlissants'
 
 type OngletProcedure = 'encours' | 'archive'
 
@@ -65,26 +66,19 @@ export function PageProcedures() {
 
         {/* Barre d'onglets */}
         <div className="px-5 py-3 border-b border-gray-100">
-          <div className="flex bg-white border border-gray-200 rounded-lg p-1 gap-0.5 w-fit">
-            <button
-              onClick={() => setOnglet('encours')}
-              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${onglet === 'encours' ? 'bg-ockham-teal text-white' : 'text-gray-500 hover:bg-gray-100'}`}
-            >
-              En cours
-              {!chargement && encours.length > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${onglet === 'encours' ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-400'}`}>{encours.length}</span>
-              )}
-            </button>
-            <button
-              onClick={() => setOnglet('archive')}
-              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${onglet === 'archive' ? 'bg-ockham-teal text-white' : 'text-gray-500 hover:bg-gray-100'}`}
-            >
-              Archive
-              {!chargement && archive.length > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${onglet === 'archive' ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-400'}`}>{archive.length}</span>
-              )}
-            </button>
-          </div>
+          {/* La derniere barre de vues qui peignait encore son propre fond
+              actif. Les compteurs restent masques pendant le chargement :
+              afficher un zero que les donnees vont dementir est pire que de
+              ne rien afficher. */}
+          <OngletsGlissants
+            valeur={onglet}
+            onChange={setOnglet}
+            ariaLabel="Vue des procédures collectives"
+            options={[
+              { val: 'encours', label: 'En cours', badge: !chargement && encours.length > 0 ? encours.length : undefined },
+              { val: 'archive', label: 'Archive', badge: !chargement && archive.length > 0 ? archive.length : undefined },
+            ]}
+          />
         </div>
 
         {/* key={onglet} force un remount propre (réinitialise tri + filtre) à chaque changement d'onglet */}
