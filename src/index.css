@@ -172,15 +172,24 @@
  * transform retenu ferait de la fenetre le referent de tous ses descendants
  * en position: fixed.
  */
+/* LE TROISIEME TEMPS A ETE RETIRE, et c'est lui qui faisait trembler.
+ *
+ * La version precedente depassait a 102,5 %, revenait SOUS sa taille a
+ * 99,5 %, puis se calait. Ce retour en dessous est un second changement de
+ * sens : l'oeil le lit comme une vibration, pas comme un atterrissage. Sur
+ * une fenetre qu'on ouvre vingt fois par jour, ca pique.
+ *
+ * Il ne reste donc qu'un seul depassement, ramene de 2,5 % a 1,2 % — environ
+ * un pixel et demi sur une fenetre de 700 — puis la descente vers la taille
+ * juste. Le mouvement garde son elan, il perd son frisson. */
 @keyframes fenetre-rebond {
-  0%   { opacity: 0; transform: scale(0.92) translateY(12px); }
+  0%   { opacity: 0; transform: scale(0.95) translateY(9px); }
   40%  { opacity: 1; }
-  55%  { transform: scale(1.025) translateY(-3px); }
-  78%  { transform: scale(0.995) translateY(1px); }
+  58%  { transform: scale(1.012) translateY(-2px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 .animate-fenetre-rebond {
-  animation: fenetre-rebond 0.42s ease-out backwards;
+  animation: fenetre-rebond 0.38s ease-out backwards;
   animation-delay: 0.04s;
 }
 

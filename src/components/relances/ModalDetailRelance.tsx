@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
 import { etatVue, SEUIL_SANS_SUITE_DEFAUT } from '../../hooks/useRelances'
+import { NumeroPiece } from '../NumeroPiece'
 import type { Relance, StatutRelance, LettrageRelance } from '../../hooks/useRelances'
 import type { CommentaireFacture, StatutFacture } from '../../types/client'
 import { useAppData } from '../../contexts/AppDataContext'
@@ -31,7 +32,12 @@ function joursDepuis(iso: string) {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
 }
 type EtatCom = { texte: string; saving: boolean }
-type FactureRelance = { numero_piece: string; montant_ttc: number; reste_du: number; statut_facture: StatutFacture | null }
+type FactureRelance = {
+  numero_piece: string; montant_ttc: number; reste_du: number
+  statut_facture: StatutFacture | null
+  /** Lien vers le PDF chez Axonaut. Absent sur les factures qui n'en ont pas. */
+  axonaut_pdf_url: string | null
+}
 
 interface SauvegarderComData {
   numero_piece: string; contact: string; date_contact: string
@@ -112,7 +118,7 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
     if (!relance?.factures_ids?.length) return
     supabase
       .from('v_factures_avec_reste_du')
-      .select('numero_piece, montant_ttc, reste_du, statut_facture')
+      .select('numero_piece, montant_ttc, reste_du, statut_facture, axonaut_pdf_url')
       .in('numero_piece', relance.factures_ids)
       .then(({ data }) => {
         if (!data) return
@@ -383,10 +389,16 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
             <div className="px-5 py-3 border-b border-gray-100 flex-shrink-0">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Destinataires</p>
               <div className="flex flex-wrap gap-2">
+                {/* La carte ENTIERE clique, pas le seul email : elle fait
+                    deja 200 px de large, en reduire la cible a l'adresse
+                    serait gratuitement penible. */}
                 {contacts.map(c => (
-                  <div
+                  <button
                     key={c.id}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ockham-teal/25 bg-ockham-teal-muted/60"
+                    type="button"
+                    onClick={() => navigate(`/compte-client?client=${encodeURIComponent(relance.code_client)}&onglet=contacts`)}
+                    title="Ouvrir les contacts de ce client"
+                    className="group flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ockham-teal/25 bg-ockham-teal-muted/60 cursor-pointer transition-colors hover:border-ockham-teal/60 hover:bg-ockham-teal-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-ockham-teal flex-shrink-0" />
                     <span className="text-[12px] font-semibold text-ockham-navy leading-none">
@@ -398,7 +410,11 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
                       </span>
                     )}
                     <span className="text-[11px] text-gray-400 font-mono">{c.email}</span>
-                  </div>
+                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                         className="text-ockham-teal-dark opacity-0 transition-opacity group-hover:opacity-100 flex-shrink-0">
+                      <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
+                    </svg>
+                  </button>
                 ))}
               </div>
             </div>
@@ -434,7 +450,28 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
                     <Fragment key={f.numero_piece}>
                       <tr className="[&>td]:border-b [&>td]:border-gray-50 hover:bg-gray-50/60 transition-colors">
                         <td className="px-5 py-2.5">
-                          <span className="font-mono text-[12px] font-bold text-ockham-teal-dark">{f.numero_piece}</span>
+                          {/* MEME DONNEE, MEME POSSIBILITE qu'au journal du
+                              robot : avec un PDF le numero l'ouvre, sans PDF
+                              il se copie. Un numero de facture ne doit pas se
+                              comporter autrement selon la fenetre ou on le
+                              rencontre — c'est ce qui apprend a ne plus
+                              essayer de cliquer. */}
+                          {f.axonaut_pdf_url
+                            ? <a
+                                href={f.axonaut_pdf_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={e => e.stopPropagation()}
+                                title="Ouvrir le PDF de la facture dans un nouvel onglet"
+                                className="group inline-flex items-center gap-1.5 font-mono text-[12px] font-bold text-ockham-teal-dark hover:underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal rounded"
+                              >
+                                {f.numero_piece}
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                                     className="opacity-40 transition-opacity group-hover:opacity-100">
+                                  <path d="M7 17L17 7" /><path d="M8 7h9v9" />
+                                </svg>
+                              </a>
+                            : <NumeroPiece numero={f.numero_piece} className="font-mono text-[12px] font-bold text-ockham-teal-dark" />}
                         </td>
                         <td className="px-3 py-2.5 text-right">
                           <span className="font-bold text-ockham-navy tabular-nums">{fmtEuros(f.montant_ttc ?? 0)}</span>
