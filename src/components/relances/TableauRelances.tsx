@@ -296,7 +296,13 @@ export function TableauRelances({ relances, chargement, onglet, onMajStatut, onA
                     </td>
                     <td className="px-3 py-2.5">
                       {alerte && restant !== null
-                        ? <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 whitespace-nowrap"><IcAlerte /> J-{restant} avant sans suite</span>
+                        /* Le compte a rebours seul. « avant sans suite » se
+                           repetait a l'identique sur chaque ligne de la
+                           colonne : un libelle qui ne varie jamais n'informe
+                           plus, il encombre. Le sens passe dans l'infobulle,
+                           ou il reste a portee de celui qui le cherche. */
+                        ? <span title={`Sans reponse depuis ${jours} jours. Passera en « sans suite » dans ${restant} jour${restant > 1 ? 's' : ''}.`}
+                                className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 whitespace-nowrap tabular-nums"><IcAlerte /> J-{restant}</span>
                         : <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border border-ockham-teal/30 bg-ockham-teal-muted text-ockham-teal-dark whitespace-nowrap">En cours</span>}
                     </td>
                   </>}
