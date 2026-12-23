@@ -5,8 +5,9 @@
 //   1. Une ligne qui n'appelle pas un geste n'y figure pas.
 //   2. Le tri est l'encours, jamais le nom ni la date.
 //   3. L'écran diagnostique, il n'édite pas — le clic ouvre le compte client.
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAlerteContacts } from '../hooks/useAlerteContacts'
 import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import { useNettoyage, type ClientInjoignable, type ContactAProbleme } from '../hooks/useNettoyage'
@@ -58,6 +59,15 @@ export function PageNettoyage() {
   const navigate = useNavigate()
   const { clients, contacts, chargement, erreur, encoursInjoignable, nbContactsActifs } = useNettoyage()
   const [onglet, setOnglet] = useState<'clients' | 'contacts'>('clients')
+  const { marquerVu } = useAlerteContacts()
+
+  // LE VOYANT S'ÉTEINT QUAND L'ONGLET CONTACTS EST AFFICHÉ, et non à
+  // l'ouverture de Nettoyage : on vient souvent ici pour les clients sans
+  // jamais regarder les contacts. L'éteindre à l'arrivée ferait disparaître
+  // l'alerte sans que personne ne l'ait lue.
+  useEffect(() => {
+    if (onglet === 'contacts') marquerVu()
+  }, [onglet, marquerVu])
   const [page, setPage] = useState(0)
   // Vide = tout afficher. Plusieurs manques coches se lisent en OU : « SIRET ou
   // commercial » donne les fiches ayant au moins l'un des deux a completer.

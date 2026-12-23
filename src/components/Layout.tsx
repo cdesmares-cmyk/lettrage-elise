@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useRole } from '../contexts/RoleContext'
 import { useAuth } from '../contexts/AuthContext'
+import { useAlerteContacts } from '../hooks/useAlerteContacts'
 import { ModalChangerStructure } from './ModalChangerStructure'
 import { useCorrectionContext } from '../contexts/CorrectionContext'
 import { useRelances, etatVue, joursDepuis } from '../hooks/useRelances'
@@ -115,6 +116,7 @@ export function Layout() {
   const [modaleStructure, setModaleStructure] = useState(false)
   const { isCommercial, isExterne } = useRole()
   const { profil, organisations } = useAuth()
+  const alerteContacts = useAlerteContacts()
   const { relances, lettragesMap, seuilSansSuite } = useRelances()
 
   const nbAlertes = useMemo(() => {
@@ -213,6 +215,22 @@ export function Layout() {
                         {icone}
                       </span>
                       {label}
+                      {/* UN POINT, PAS UN COMPTEUR. On ne sait pas combien de
+                          contacts sont a reprendre sans charger toute la liste
+                          — et le nombre n'aiderait pas : ce voyant dit « allez
+                          voir », pas « il y en a sept ».
+
+                          Il s'eteint des qu'on a ouvert l'onglet Contacts, et
+                          ne se rallume qu'au rebond suivant. Un voyant qui ne
+                          s'eteint jamais cesse d'etre lu. */}
+                      {chemin === '/nettoyage' && alerteContacts.nouveau && (
+                        <span
+                          className="ml-auto flex items-center"
+                          title="Un nouveau rebond est arrivé depuis votre dernière visite — à vérifier dans l'onglet Contacts."
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-ockham-teal" />
+                        </span>
+                      )}
                     </>
                   )}
                 </NavLink>
