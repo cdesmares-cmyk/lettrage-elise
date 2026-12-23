@@ -119,8 +119,17 @@ export function ClocheNotifications() {
           onClick={() => setOuvert(o => !o)}
           className="flex items-center gap-2 w-full px-2.5 py-2 rounded-lg text-[13px] font-medium text-white/65 hover:bg-white/[0.05] hover:text-white/90 transition-colors border border-transparent cursor-pointer"
         >
-          <span className="relative text-white/55 flex-shrink-0">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {/* LE TEAL EST LE SIGNAL, LA SECOUSSE N'EST QUE LE RAPPEL.
+              Au repos la cloche est blanc translucide comme le reste du menu ;
+              elle passe au teal des qu'il reste quelque chose a lire, et y
+              reste. La couleur se voit d'un coup d'oeil, sans attendre que
+              l'animation repasse — et elle survit au reglage « mouvement
+              reduit », qui eteint la secousse. */}
+          <span className={`relative flex-shrink-0 transition-colors ${nonLues > 0 ? 'text-ockham-teal' : 'text-white/55'}`}>
+            {/* La classe est portee par le SVG et non par le span : la
+                pastille du compteur ne doit pas pencher avec la cloche. */}
+            <svg className={nonLues > 0 ? 'cloche-sonne' : undefined}
+              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
               <path d="M13.73 21a2 2 0 01-3.46 0"/>
             </svg>

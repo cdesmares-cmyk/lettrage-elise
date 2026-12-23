@@ -266,6 +266,48 @@
 .cascade tbody tr:nth-child(7) { animation-delay: 0.32s; }
 .cascade tbody tr:nth-child(8) { animation-delay: 0.36s; }
 
+/* LA CLOCHE SONNE TANT QU'ON N'A PAS LU.
+ *
+ * UNE SECOUSSE BREVE SUIVIE D'UN LONG SILENCE, et non une vibration continue.
+ * Cette cloche vit dans le menu lateral : elle est dans le champ de vision
+ * toute la journee. Une animation qui ne s'arrete jamais ne se remarque plus
+ * au bout de deux minutes — elle devient un bruit de fond qu'on apprend a
+ * ignorer, et c'est exactement l'inverse du but. Pire, elle fatigue.
+ *
+ * Le cycle dure 9 s : la secousse occupe les 6 premiers pourcents, soit un
+ * peu plus d'une demi-seconde, puis plus rien pendant huit secondes et demie.
+ * L'oeil l'attrape quand elle passe, et le reste du temps l'interface est
+ * calme.
+ *
+ * TOUT TIENT EN UNE SEULE ANIMATION. Alterner secousse et pause aurait pu se
+ * faire avec un minuteur en JavaScript qui pose et retire une classe ; ce
+ * serait un etat de plus a tenir, un intervalle a nettoyer au demontage, et
+ * un re-rendu toutes les neuf secondes. La pause est ici une partie des
+ * images cles, donc elle ne coute rien.
+ *
+ * L'ORIGINE EST EN HAUT : une cloche pivote autour de son attache, pas autour
+ * de son centre. Avec l'origine par defaut, elle se dandine au lieu de sonner.
+ *
+ * SEUL LE SVG TOURNE, pas son conteneur. La pastille du compteur est posee en
+ * absolu par-dessus : animer le conteneur ferait pencher le chiffre avec la
+ * cloche, ce qui se lit comme un defaut d'affichage.
+ *
+ * La regle de mouvement reduit ci-dessous l'eteint : son
+ * `animation-iteration-count: 1` arrete la boucle des la premiere passe.
+ */
+@keyframes cloche-sonne {
+  0%, 6%, 100% { transform: rotate(0deg); }
+  1%  { transform: rotate(-11deg); }
+  2%  { transform: rotate(9deg); }
+  3%  { transform: rotate(-7deg); }
+  4%  { transform: rotate(5deg); }
+  5%  { transform: rotate(-2deg); }
+}
+.cloche-sonne {
+  transform-origin: top center;
+  animation: cloche-sonne 9s ease-in-out infinite;
+}
+
 /* MOUVEMENT REDUIT — a poser AVANT d'ajouter la moindre animation.
  *
  * Certaines personnes reglent leur systeme sur « reduire les animations »,
