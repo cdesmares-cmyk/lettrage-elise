@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { CarteKpi } from '../ui/CarteKpi'
 import { etatVue, SEUIL_SANS_SUITE_DEFAUT } from '../../hooks/useRelances'
 import type { Relance, LettrageRelance } from '../../hooks/useRelances'
 
@@ -64,43 +65,35 @@ export function BarreKpisRelances({ relances, filtreOp, chargement, seuilSansSui
   return (
     <div className={`grid grid-cols-3 gap-3 ${cls}`}>
 
-      {/* En cours — teal */}
-      <div className="bg-white rounded-xl px-5 py-4 shadow-sm" style={{ border: '1px solid #CFEDE9', borderLeftWidth: 3, borderLeftColor: '#4CC5BB' }}>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">En cours</p>
-        <p className="font-extrabold tabular-nums leading-tight" style={{ fontSize: 26, color: '#3BA89F' }}>
-          {fmtEuros(kpis.montantEnCours)}
-        </p>
-        <p className="text-[11px] text-gray-400 mt-1.5">
-          {kpis.enCours.length} client{kpis.enCours.length !== 1 ? 's' : ''}
-        </p>
-      </div>
+      {/* LE BORD GAUCHE DE 3 PX A DISPARU. C'était le seul endroit de
+          l'application où l'accent passait par une arête plutôt que par le
+          chiffre, et il rendait ce bandeau reconnaissable entre les trois —
+          ce qu'un bandeau de KPI n'a aucune raison d'être. */}
+      <CarteKpi
+        libelle="En cours"
+        ton="teal"
+        valeur={fmtEuros(kpis.montantEnCours)}
+        sous={`${kpis.enCours.length} client${kpis.enCours.length !== 1 ? 's' : ''}`}
+      />
 
-      {/* Payées — vert */}
-      <div className="bg-white rounded-xl px-5 py-4 shadow-sm" style={{ border: '1px solid #D1FAE5', borderLeftWidth: 3, borderLeftColor: '#10B981' }}>
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Payées</p>
-          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: '#D1FAE5', color: '#059669' }}>
+      <CarteKpi
+        libelle="Payées"
+        ton="vert"
+        valeur={fmtEuros(kpis.montantEncaisse)}
+        sous={`${kpis.payees.length} client${kpis.payees.length !== 1 ? 's' : ''} · taux recouvrement`}
+        coin={
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={{ background: '#D1FAE5', color: '#059669' }}>
             {fmtPct(kpis.tauxRecouvrement)}
           </span>
-        </div>
-        <p className="font-extrabold tabular-nums leading-tight" style={{ fontSize: 26, color: '#059669' }}>
-          {fmtEuros(kpis.montantEncaisse)}
-        </p>
-        <p className="text-[11px] text-gray-400 mt-1.5">
-          {kpis.payees.length} client{kpis.payees.length !== 1 ? 's' : ''} · taux recouvrement
-        </p>
-      </div>
+        }
+      />
 
-      {/* Sans suite — cuivre */}
-      <div className="bg-white rounded-xl px-5 py-4 shadow-sm" style={{ border: '1px solid #F5E9D8', borderLeftWidth: 3, borderLeftColor: '#C07840' }}>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Sans suite</p>
-        <p className="font-extrabold tabular-nums leading-tight" style={{ fontSize: 26, color: '#C07840' }}>
-          {fmtEuros(kpis.montantSansSuite)}
-        </p>
-        <p className="text-[11px] text-gray-400 mt-1.5">
-          {kpis.sansSuite.length} client{kpis.sansSuite.length !== 1 ? 's' : ''} sans réponse
-        </p>
-      </div>
+      <CarteKpi
+        libelle="Sans suite"
+        ton="cuivre"
+        valeur={fmtEuros(kpis.montantSansSuite)}
+        sous={`${kpis.sansSuite.length} client${kpis.sansSuite.length !== 1 ? 's' : ''} sans réponse`}
+      />
 
     </div>
   )

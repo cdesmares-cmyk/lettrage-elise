@@ -4,6 +4,7 @@ import { ListeProcedures } from '../components/procedures/ListeProcedures'
 import { ModalSuiviProcedure } from '../components/procedures/ModalSuiviProcedure'
 import type { ProcedureLigne } from '../hooks/useProcedures'
 import { OngletsGlissants } from '../components/ui/OngletsGlissants'
+import { CarteKpi } from '../components/ui/CarteKpi'
 
 type OngletProcedure = 'encours' | 'archive'
 
@@ -13,20 +14,10 @@ const fmtKeuros = (n: number): string => {
   return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace('.', ',')} k€`
 }
 
-function KpiCard({ label, valeur, sous, accentBar, valeurCls }: {
-  label: string; valeur: string | number; sous: string; accentBar: string; valeurCls: string
-}) {
-  return (
-    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden flex">
-      <div className={`w-1.5 flex-shrink-0 ${accentBar}`} />
-      <div className="px-5 py-5 flex-1 min-w-0">
-        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">{label}</p>
-        <p className={`text-3xl font-black leading-none mb-1.5 ${valeurCls}`}>{valeur}</p>
-        <p className="text-[11px] text-gray-400">{sous}</p>
-      </div>
-    </div>
-  )
-}
+// KpiCard a disparu au profit de CarteKpi, partagé avec Compte client et
+// Relances. Il portait un bloc d'accent de 6 px et un liseré gris : deux
+// écarts à la forme arrêtée le 23/12, et deux raisons pour ces trois bandeaux
+// de redivergher à la première retouche.
 
 export function PageProcedures() {
   const [onglet, setOnglet] = useState<OngletProcedure>('encours')
@@ -54,10 +45,13 @@ export function PageProcedures() {
         </div>
       ) : (
         <div className="grid grid-cols-4 gap-4">
-          <KpiCard label="Clients exposés"     valeur={encours.length}          sous="procédures actives"     accentBar="bg-ockham-teal"   valeurCls="text-gray-900" />
-          <KpiCard label="Encours exposé"       valeur={fmtKeuros(totalEncours)} sous="toutes procédures"      accentBar="bg-ockham-copper" valeurCls="text-ockham-copper" />
-          <KpiCard label="Déclarations à faire" valeur={aDeclarer}               sous="créances non déclarées" accentBar="bg-red-500"       valeurCls={aDeclarer > 0 ? 'text-red-600' : 'text-gray-400'} />
-          <KpiCard label="Déclarations faites"  valeur={declarees}               sous="créances déclarées"     accentBar="bg-ockham-teal"   valeurCls={declarees > 0 ? 'text-ockham-teal' : 'text-gray-400'} />
+          {/* Le ton « eteint » remplace l'ancien text-gray-400 : un compteur à
+              zéro garde sa forme mais perd sa couleur, il ne devient pas une
+              carte différente. */}
+          <CarteKpi libelle="Clients exposés"     valeur={encours.length}          sous="procédures actives"     ton="neutre" />
+          <CarteKpi libelle="Encours exposé"       valeur={fmtKeuros(totalEncours)} sous="toutes procédures"      ton="cuivre" />
+          <CarteKpi libelle="Déclarations à faire" valeur={aDeclarer}               sous="créances non déclarées" ton={aDeclarer > 0 ? 'rouge' : 'eteint'} />
+          <CarteKpi libelle="Déclarations faites"  valeur={declarees}               sous="créances déclarées"     ton={declarees > 0 ? 'teal' : 'eteint'} />
         </div>
       )}
 
