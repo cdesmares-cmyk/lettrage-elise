@@ -147,12 +147,29 @@ export function TableNebuleuse({ groupes, chargement, getFactures, estChargement
                   className={`cursor-pointer transition-colors border-b border-gray-50 ${estOuvert ? 'bg-ockham-teal-muted border-b-0' : 'hover:bg-gray-50'}`}
                 >
                   <td className="px-3 py-2 text-center">
-                    <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] transition-transform ${estOuvert ? 'bg-ockham-teal-dark text-white rotate-90' : 'bg-gray-100 text-gray-500'}`}>▶</span>
+                    {/* Un tracé plutôt que le caractère ▶ : il se rendait à
+                        une taille différente selon la police disponible, et
+                        se décentrait dans sa pastille de 20 px. */}
+                    <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full transition-transform ${estOuvert ? 'bg-ockham-teal-dark text-white rotate-90' : 'bg-gray-100 text-gray-500'}`}>
+                      <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M8 5l11 7-11 7z" />
+                      </svg>
+                    </span>
                   </td>
                   <td className="px-3 py-2">
+                    {/* `inline-flex` ET `whitespace-nowrap` sur la capsule :
+                        l'émoji 🌐 que cette icône remplace était un caractère,
+                        il coulait dans la ligne de texte. Un SVG ne coule pas
+                        — sans flex il se posait au-dessus du libellé, et la
+                        capsule arrondie s'étirait sur deux lignes.
+
+                        Le commentaire est ICI et non dans la branche du
+                        ternaire : `? (` n'accepte qu'une expression, et un
+                        commentaire JSX en est une. */}
                     {estGroupe ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-ockham-teal/10 border border-ockham-teal/40 text-ockham-teal-dark">
-                        <IcNetwork size={11} className="flex-shrink-0" />{g.groupe_key}
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full bg-ockham-teal/10 border border-ockham-teal/40 text-ockham-teal-dark">
+                        <IcNetwork size={10} className="flex-shrink-0" />
+                        {g.groupe_key}
                       </span>
                     ) : (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 border border-gray-300 text-gray-500">CLIENT</span>
