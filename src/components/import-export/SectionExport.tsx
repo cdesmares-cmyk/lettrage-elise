@@ -11,6 +11,7 @@ import type { StatutFacture, CommentaireFacture } from '../../types/client'
 import { supabase } from '../../lib/supabase'
 import { fetchAll } from '../../lib/pagination'
 import * as XLSX from 'xlsx'
+import { toastInfo } from '../../lib/toastsIcones'
 
 type TypeExport = 'factures' | 'lettrage' | 'contacts' | 'clients' | 'relances'
 
@@ -251,7 +252,7 @@ export function SectionExport() {
         if (!facturesSoldees) q = q.or('reste_du.gt.0.005,reste_du.lt.-0.005')
         return q
       })
-      if (factures.length === 0) { toast('Aucune facture à exporter', { icon: 'ℹ️' }); return }
+      if (factures.length === 0) { toastInfo('Aucune facture à exporter'); return }
       const commentaires = await chargerCommentaires()
       exporterFacturesXlsx(factures, commentaires)
       toast.success(`${factures.length.toLocaleString('fr-FR')} facture${factures.length > 1 ? 's' : ''} exportée${factures.length > 1 ? 's' : ''}`)
@@ -298,7 +299,7 @@ export function SectionExport() {
       ])
 
       if (clients.length === 0) {
-        toast('Aucun client à exporter', { icon: 'ℹ️' })
+        toastInfo('Aucun client à exporter')
         return
       }
 
@@ -356,7 +357,7 @@ export function SectionExport() {
       const logs = (logsRaw ?? []) as RowLog[]
       const manuelles = (manuellesRaw ?? []) as RowManuelle[]
 
-      if (!logs.length && !manuelles.length) { toast('Aucune relance à exporter', { icon: 'ℹ️' }); return }
+      if (!logs.length && !manuelles.length) { toastInfo('Aucune relance à exporter'); return }
 
       // Batch contacts pour relances manuelles
       const allContactIds = [...new Set(manuelles.flatMap(r => r.contacts_ids ?? []))]
@@ -419,7 +420,7 @@ export function SectionExport() {
       const codesAvecContacts = new Set(avecContacts.map(c => c.code_client))
       const sansContacts = clients.filter(c => !codesAvecContacts.has(c.code_dso))
       if (sansContacts.length === 0) {
-        toast('Tous vos clients ont au moins un contact actif.', { icon: 'ℹ️' })
+        toastInfo('Tous vos clients ont au moins un contact actif.')
         return
       }
       exporterClientsSansContactXlsx(sansContacts)
@@ -444,7 +445,7 @@ export function SectionExport() {
           .range(from, to)
       )
       if (contacts.length === 0) {
-        toast('Aucun contact actif à exporter', { icon: 'ℹ️' })
+        toastInfo('Aucun contact actif à exporter')
         return
       }
       exporterContactsXlsx(contacts)

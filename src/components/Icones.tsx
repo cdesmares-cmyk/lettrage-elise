@@ -148,6 +148,12 @@ export function IcBulle(p: SvgProps) {
 export function IcInfo(p: SvgProps) {
   return <Svg {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></Svg>
 }
+export function IcCalendrier(p: SvgProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></Svg>
+}
+export function IcEcran(p: SvgProps) {
+  return <Svg {...p}><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></Svg>
+}
 export function IcFlash(p: SvgProps) {
   return <Svg {...p}><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z" fill="currentColor" stroke="none"/></Svg>
 }

@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import { useRelances, etatVue } from '../hooks/useRelances'
 import type { EtatVueRelance } from '../hooks/useRelances'
 import { useLeaderboard } from '../hooks/useLeaderboard'
@@ -14,6 +13,7 @@ import { useRole } from '../contexts/RoleContext'
 import { IcSliders } from '../components/Icones'
 import { OngletsGlissants } from '../components/ui/OngletsGlissants'
 import { ModalReportingAuto } from '../components/relances/ModalReportingAuto'
+import { toastInfo } from '../lib/toastsIcones'
 
 const IcClock = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -80,7 +80,7 @@ export function PageRelances() {
     setSearchParams({}, { replace: true })
     const r = relances.find(r => r.id === relanceParam)
     if (!r) {
-      toast('Cette relance n\'est plus accessible (archivée ou introuvable).', { icon: 'ℹ️' })
+      toastInfo('Cette relance n\'est plus accessible (archivée ou introuvable).')
       return
     }
     const etat = etatVue(r, lettragesMap, seuilSansSuite) as EtatVueRelance

@@ -5,6 +5,7 @@ import { CalendrierSemaine } from './CalendrierSemaine'
 import { InputMention, type Membre } from './InputMention'
 import type { Rappel } from '../../hooks/useRappelClient'
 import toast from 'react-hot-toast'
+import { toastAttention } from '../../lib/toastsIcones'
 
 interface Props {
   codeClient:      string
@@ -83,7 +84,7 @@ async function creerEvenementOutlook(
       method:  'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subject:   `🟢 ${titre}`,
+        subject:   titre,
         body:      { contentType: 'text', content: note ?? '' },
         start:     { dateTime: `${prevu_le}T${startH}:00`, timeZone: 'Europe/Paris' },
         end:       { dateTime: `${prevu_le}T${endH}:${endM2}:00`, timeZone: 'Europe/Paris' },
@@ -176,10 +177,10 @@ export function ModalRappelClient({ codeClient: _codeClient, nomClient, rappels,
 
       if (provider === 'gmail' && accessToken) {
         calendarEventId = await creerEvenementGoogle(accessToken, titre, prevu_le, heure || null, note || null, invites)
-        if (!calendarEventId) toast('Rappel créé sans calendrier — reconnectez Gmail pour activer Google Calendar', { icon: '⚠️' })
+        if (!calendarEventId) toastAttention('Rappel créé sans calendrier — reconnectez Gmail pour activer Google Calendar')
       } else if (provider === 'outlook' && accessToken) {
         calendarEventId = await creerEvenementOutlook(accessToken, titre, prevu_le, heure || null, note || null, invites)
-        if (!calendarEventId) toast('Rappel créé sans calendrier — reconnectez Outlook pour activer Outlook Calendar', { icon: '⚠️' })
+        if (!calendarEventId) toastAttention('Rappel créé sans calendrier — reconnectez Outlook pour activer Outlook Calendar')
       }
 
       const ok = await creerRappel({ prevu_le, heure: heure || null, note: note || null, calendar_event_id: calendarEventId })

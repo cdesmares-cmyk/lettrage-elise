@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useAppData } from '../../contexts/AppDataContext'
 import toast from 'react-hot-toast'
 import { ModalBase } from './ModalBase'
-import { IcEdit, IcLoader, IcTrash } from '../Icones'
+import { IcEdit, IcLoader, IcTrash, IcWarning } from '../Icones'
 
 export function ModalCorrectionLettrage({ onClose }: { onClose: () => void }) {
   const { rafraichir } = useAppData()
@@ -44,7 +44,7 @@ export function ModalCorrectionLettrage({ onClose }: { onClose: () => void }) {
     <ModalBase titre="Correction lettrage" onClose={onClose} largeur="max-w-lg" icon={<IcEdit size={14} />}>
       <div className="px-6 py-5 space-y-4">
         <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-xs text-amber-800">
-          <span className="flex-shrink-0 mt-0.5">⚠️</span>
+          <span className="flex-shrink-0 mt-0.5"><IcWarning size={14} /></span>
           <span>
             Supprimer des lettrages remet les factures concernées en <strong>impayées</strong> et les lignes bancaires en non lettrées.
             Cette action n'est pas réversible.

@@ -13,6 +13,7 @@ import toast from 'react-hot-toast'
 import { useNettoyage, type ClientInjoignable, type ContactAProbleme } from '../hooks/useNettoyage'
 import { Pagination } from '../components/Pagination'
 import { IcContacts, IcDownload, IcLoader } from '../components/Icones'
+import { toastInfo } from '../lib/toastsIcones'
 
 // Même pagination que le tableau des comptes clients : 25 par page.
 const PAGE_SIZE = 25
@@ -117,7 +118,7 @@ export function PageNettoyage() {
   // que l'import ne connaît pas sont ignorées — c'est déjà le cas de
   // nom_client dans l'export « Clients sans contact ».
   function exporter() {
-    if (!liste.length) { toast('Rien à exporter', { icon: 'ℹ️' }); return }
+    if (!liste.length) { toastInfo('Rien à exporter'); return }
     const lignes = onglet === 'clients'
       ? (liste as ClientInjoignable[]).map(c => ({
           id_contact: '', code_client: c.code_dso, nom_client: c.nom,

@@ -9,10 +9,11 @@ import { ModalParametresRelances } from '../admin/ModalParametresRelances'
 import type { GmailToken } from '../../hooks/useGmailAuth'
 import type { CompteClient, CommentaireFacture } from '../../types/client'
 import { NumeroPiece } from '../NumeroPiece'
-import { IcWarning } from '../Icones'
+import { IcWarning, IcUser, IcCalendrier } from '../Icones'
 import { buildHtml, buildHtmlFromScenario, resolveBalises, fmtEuros, joursDepuis } from '../../lib/relanceEmail'
 import { useEnvoiDiffere } from '../../contexts/EnvoiDiffereContext'
 import { SEUIL_RERELANCE_JOURS } from '../../lib/relanceGardeFou'
+import { toastEdition } from '../../lib/toastsIcones'
 
 
 interface GmailAuthProps {
@@ -362,7 +363,7 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
           if (!touche) { onFermer(); return }
           // Un refus silencieux ferait croire a une fermeture en panne : on a
           // deja passe une session a chercher ce defaut-la ailleurs.
-          toast('Relance en cours de preparation — « Annuler » pour fermer', { icon: '✏️' })
+          toastEdition('Relance en préparation — « Annuler » pour fermer')
         }}
       />
       {/* CE CADRE NE DOIT PAS ATTRAPER LES CLICS, et c'est la deuxième fois
@@ -739,8 +740,8 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
               <div className="pointer-events-none fixed z-[9999] w-60" style={{ left: tooltip.x, top: tooltip.y - 8, transform: 'translate(-50%, -100%)' }}>
                 <div className="bg-slate-800 border border-slate-600 text-white rounded-xl shadow-2xl px-3.5 py-3 text-[11px] leading-relaxed">
                   {com.commentaire && <p className="mb-1.5 text-white">{com.commentaire}</p>}
-                  {com.contact && <p className="text-slate-400">👤 {com.contact}</p>}
-                  {com.date_contact && <p className="text-slate-400">📅 {new Date(com.date_contact).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>}
+                  {com.contact && <p className="text-slate-400 flex items-center gap-1.5"><IcUser size={11} className="flex-shrink-0" />{com.contact}</p>}
+                  {com.date_contact && <p className="text-slate-400 flex items-center gap-1.5"><IcCalendrier size={11} className="flex-shrink-0" />{new Date(com.date_contact).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>}
                   {com.operateur && <p className="text-slate-500 mt-1.5 border-t border-slate-600 pt-1.5">par {com.operateur}</p>}
                   <div className="absolute top-full left-1/2 -translate-x-1/2 border-[5px] border-transparent border-t-slate-600" />
                 </div>

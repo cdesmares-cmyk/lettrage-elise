@@ -7,7 +7,7 @@ export function PageMobileIndisponible() {
       </div>
 
       <div className="bg-white/5 border border-white/10 rounded-2xl px-8 py-10 max-w-sm w-full space-y-5">
-        <div className="text-5xl">💻</div>
+        <div className="text-slate-300"><IcEcran size={52} /></div>
         <div>
           <p className="text-white font-bold text-lg leading-snug">
             Version mobile en cours de développement
@@ -20,10 +20,10 @@ export function PageMobileIndisponible() {
         <div className="border-t border-white/10 pt-5 space-y-2">
           <p className="text-[11px] font-semibold text-ockham-teal uppercase tracking-wider">Accès recommandé</p>
           <div className="flex items-center gap-3 text-sm text-white/70">
-            <span>🖥</span><span>Navigateur Chrome ou Firefox</span>
+            <span className="flex-shrink-0"><IcEcran size={14} /></span><span>Navigateur Chrome ou Firefox</span>
           </div>
           <div className="flex items-center gap-3 text-sm text-white/70">
-            <span>🔗</span><span>app.ockham-finance.com</span>
+            <span className="flex-shrink-0"><IcLink size={14} /></span><span>app.ockham-finance.com</span>
           </div>
         </div>
       </div>
@@ -37,3 +37,5 @@ export function PageMobileIndisponible() {
     </div>
   )
 }
+
+import { IcEcran, IcLink } from './Icones'

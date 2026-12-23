@@ -256,7 +256,7 @@ export function EtapeValidation({
       {/* Bannière factures introuvables (import_lettrage uniquement) */}
       {estLettrage && (resultat.nb_invalides ?? 0) > 0 && (
         <div className="flex gap-3 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3 text-sm text-red-800">
-          <span className="flex-shrink-0">🚫</span>
+          <span className="flex-shrink-0"><IcWarning size={13} /></span>
           <div className="flex-1">
             <div className="flex items-start justify-between gap-3">
               <div>

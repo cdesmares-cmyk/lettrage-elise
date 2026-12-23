@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react'
 import { useScenariosRelance, type ScenarioRelance } from '../../hooks/useScenariosRelance'
 import { IcFileText, IcTrash, IcEdit } from '../Icones'
+import { IcEnveloppe, IcBell } from '../Icones'
 
 const BALISES = ['[Nom client]', '[Code client]', '[Montant dû]', '[Tableau Factures]', '[Date du jour]', '[Nom organisation]']
 
@@ -146,7 +147,9 @@ export function TabScenariosRelance() {
                       : 'border-gray-200 text-gray-400 hover:border-gray-300'
                   }`}
                 >
-                  {t === 'externe' ? '✉ Externe — client' : '🔔 Interne — opérateur'}
+                  {t === 'externe'
+                      ? <span className="inline-flex items-center gap-1.5"><IcEnveloppe size={11} />Externe — client</span>
+                      : <span className="inline-flex items-center gap-1.5"><IcBell size={11} />Interne — opérateur</span>}
                 </button>
               ))}
             </div>

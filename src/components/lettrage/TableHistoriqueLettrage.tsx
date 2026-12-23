@@ -2,6 +2,7 @@ import type { LigneHistorique } from '../../hooks/useHistoriqueLettrage'
 import { HISTORIQUE_PAGE_SIZE } from '../../hooks/useHistoriqueLettrage'
 import type { CompteClient } from '../../types/client'
 import { NumeroPiece } from '../NumeroPiece'
+import { IcEdit } from '../Icones'
 
 interface Props {
   lignes: LigneHistorique[]
@@ -160,7 +161,7 @@ export function TableHistoriqueLettrage({
                     <td className="px-3 py-2.5 max-w-[220px]">
                       {isCorrection ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700">
-                          ✏️ Correction
+                          <IcEdit size={10} className="flex-shrink-0" /> Correction
                         </span>
                       ) : (
                         <div>

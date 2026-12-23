@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
 import { SEUIL_SANS_SUITE_DEFAUT } from '../../hooks/useRelances'
+import { IcWarning } from '../Icones'
 
 const CAT = 'config_seuil_sans_suite'
 
@@ -37,7 +38,7 @@ export function TabReglesRelance() {
         <div>
           <p className="text-[11px] font-bold text-ockham-navy/60 uppercase tracking-wider mb-1">Seuil "Sans suite"</p>
           <p className="text-xs text-gray-400 mb-3">
-            Nombre de jours sans paiement détecté après l'envoi d'une relance avant de basculer automatiquement vers l'onglet <span className="font-semibold" style={{ color: '#C07840' }}>Sans suite</span>. L'alerte ⚠️ apparaît 10 jours avant ce seuil.
+            Nombre de jours sans paiement détecté après l'envoi d'une relance avant de basculer automatiquement vers l'onglet <span className="font-semibold" style={{ color: '#C07840' }}>Sans suite</span>. L'alerte ⚠ apparaît 10 jours avant ce seuil.
           </p>
           <div className="flex items-center gap-3">
             <input
@@ -51,7 +52,9 @@ export function TabReglesRelance() {
             <span className="text-sm text-gray-400">jours</span>
           </div>
           <p className="text-[10px] text-gray-300 mt-1.5">
-            Alerte ⚠️ à partir de J+{Math.max(1, seuil - 10)} · Sans suite à J+{seuil}
+            <span className="inline-flex items-center gap-1 align-middle">
+              Alerte <IcWarning size={12} className="text-amber-500" />
+            </span>{' '}à partir de J+{Math.max(1, seuil - 10)} · Sans suite à J+{seuil}
           </p>
         </div>
 

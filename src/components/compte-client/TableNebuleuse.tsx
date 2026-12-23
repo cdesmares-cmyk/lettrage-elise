@@ -3,6 +3,7 @@ import React, { useState, useTransition } from 'react'
 import type { GroupeNebuleuse, FactureDetail, StatutFacture, CommentaireFacture } from '../../types/client'
 import { LignesFactures } from './LignesFactures'
 import { Pagination } from '../Pagination'
+import { IcNetwork } from '../Icones'
 
 interface Props {
   groupes: GroupeNebuleuse[]
@@ -151,7 +152,7 @@ export function TableNebuleuse({ groupes, chargement, getFactures, estChargement
                   <td className="px-3 py-2">
                     {estGroupe ? (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-ockham-teal/10 border border-ockham-teal/40 text-ockham-teal-dark">
-                        🌐 {g.groupe_key}
+                        <IcNetwork size={11} className="flex-shrink-0" />{g.groupe_key}
                       </span>
                     ) : (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 border border-gray-300 text-gray-500">CLIENT</span>
