@@ -30,6 +30,17 @@ interface Props {
   /** Rend la capsule cliquable vers la fiche du client. A laisser faux quand
    *  la ligne qui la porte mene deja a ce client. */
   lien?: boolean
+  /** Une autre destination que la fiche client, pour les ecrans ou l'on est
+   *  DEJA sur la fiche. Dans la vue Factures du compte client, naviguer vers
+   *  le client ferait quitter une liste qu'on est en train de parcourir ;
+   *  le code y ouvre donc le recap du compte, qui se referme et rend la
+   *  liste intacte.
+   *
+   *  LA CAPSULE NE CHANGE PAS D'APPARENCE POUR AUTANT. Meme forme, meme
+   *  survol, meme promesse : « ce code mene quelque part ». Seule la
+   *  destination s'adapte a l'ecran — c'est la regle « meme donnee, meme
+   *  possibilite », pas « meme donnee, meme page ». */
+  onOuvrir?: () => void
   /** « sombre » pour les en-tetes navy des modals, ou le teal clair ne
    *  passerait pas. Meme objet, meme forme, deux fonds. */
   ton?: 'clair' | 'sombre'
@@ -49,11 +60,14 @@ const TONS = {
   },
 }
 
-export function CodeClient({ code, lien = false, ton = 'clair', className = '' }: Props) {
+export function CodeClient({ code, lien = false, onOuvrir, ton = 'clair', className = '' }: Props) {
   const navigate = useNavigate()
   const t = TONS[ton]
 
-  if (!lien) {
+  // Une destination explicite rend la capsule cliquable sans qu'on ait a
+  // penser a passer `lien` en plus : fournir l'action EST la demande.
+  const cliquable = lien || !!onOuvrir
+  if (!cliquable) {
     return <span className={`${FORME} ${t.repos} ${className}`}>{code}</span>
   }
 
@@ -64,8 +78,12 @@ export function CodeClient({ code, lien = false, ton = 'clair', className = '' }
       // vit dans des lignes qui ont leur propre clic, et compter sur chaque
       // appelant pour y penser, c'est accepter qu'un oubli ouvre deux choses
       // a la fois.
-      onClick={e => { e.stopPropagation(); navigate(`/compte-client?client=${encodeURIComponent(code)}`) }}
-      title="Ouvrir la fiche de ce client"
+      onClick={e => {
+        e.stopPropagation()
+        if (onOuvrir) onOuvrir()
+        else navigate(`/compte-client?client=${encodeURIComponent(code)}`)
+      }}
+      title={onOuvrir ? 'Voir l\'encours de ce client' : 'Ouvrir la fiche de ce client'}
       className={`${FORME} ${t.repos} ${t.survol} cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal ${className}`}
     >
       {code}

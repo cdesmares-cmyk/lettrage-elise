@@ -56,6 +56,10 @@ interface AlerteBodacc {
 interface Props {
   client: CompteClient | null
   onFermer: () => void
+  /** Passe au recap flottant, qui porte le bouton. Le panneau ne fait que
+   *  relayer : c'est le recap qui affiche le client, donc c'est lui qui
+   *  doit porter l'action sur ce client. */
+  onRelancer?: () => void
   ongletInitial?: Onglet
   onSauvegarder: (codeDso: string, opts: {
     statut_juridique: StatutJuridique | null
@@ -152,7 +156,7 @@ function SelectRef({
   )
 }
 
-export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder, onEchangeEnregistre }: Props) {
+export function PanneauOptions({ client, onFermer, onRelancer, ongletInitial, onSauvegarder, onEchangeEnregistre }: Props) {
   // Compteur de rechargement de l'historique. Le formulaire est au-dessus du
   // titre, la timeline en dessous : il faut un signal pour les relier.
   const [tickEchanges, setTickEchanges] = useState(0)
@@ -504,7 +508,7 @@ export function PanneauOptions({ client, onFermer, ongletInitial, onSauvegarder,
           Le tiroir, lui, glisse depuis le bord droit — voir animate-tiroir,
           qui explique pourquoi il ne depasse pas comme une fenetre centree. */}
       <div className="animate-voile fixed inset-0 bg-black/30 backdrop-blur-sm z-40" onClick={fermerEtReset} />
-      <RecapCompteClient client={client} />
+      <RecapCompteClient client={client} onRelancer={onRelancer} />
       <div className="animate-tiroir fixed top-0 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-50 flex flex-col">
 
         {/* En-tête client */}

@@ -633,6 +633,10 @@ export function PageCompteClient() {
             const c = comptes.clients.find(x => x.code_dso === codeClient)
             if (c) setClientRelance(c)
           }}
+          // Le code client ouvre le recap d'encours, pas la fiche : on EST
+          // deja sur la fiche, et naviguer ferait perdre la liste en cours
+          // de depouillement.
+          onOuvrirRecap={setClientOptionsDso}
           derniereRelanceParClient={dernieresRelances}
           commentaires={commentaires}
           onOuvrirCommentaire={setFacCommentaire}
@@ -659,6 +663,21 @@ export function PageCompteClient() {
         key={clientOptionsDso ?? 'none'}
         client={clientOptions}
         onFermer={() => { setClientOptionsDso(null); setPanneauOngletInitial('infos') }}
+        // LE BOUTON FLOTTANT N'APPARAÎT QUE DEPUIS LA VUE FACTURES, et c'est
+        // voulu : c'est la seule où l'on dépouille une liste de pièces et où
+        // enchaîner « je regarde, j'ouvre, je relance, je reprends » a un
+        // sens. Depuis la vue Comptes client, chaque ligne porte déjà son
+        // propre bouton Relancer — un second, flottant, ferait doublon.
+        //
+        // Le panneau se ferme en ouvrant la relance : les deux se posent au
+        // même niveau, et les superposer donnerait une fenêtre par-dessus un
+        // tiroir sans qu'on sache lequel on quitte en cliquant dans le vide.
+        // La vue, elle, ne change pas — on revient sur la liste intacte.
+        onRelancer={vue === 'factures' && clientOptions ? () => {
+          setClientOptionsDso(null)
+          setPanneauOngletInitial('infos')
+          setClientRelance(clientOptions)
+        } : undefined}
         ongletInitial={panneauOngletInitial}
         onSauvegarder={comptes.sauvegarderOptions}
         onEchangeEnregistre={rechargerEchanges}

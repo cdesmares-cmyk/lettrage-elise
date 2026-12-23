@@ -73,9 +73,15 @@ function LigneFac({ f, opaque = false }: { f: FactureDetail; opaque?: boolean })
   )
 }
 
-interface Props { client: CompteClient }
+interface Props {
+  client: CompteClient
+  /** Ouvre la fenetre de relance pour ce client. Absent, le bouton flottant
+   *  ne s'affiche pas : il ne doit exister que la ou l'enchainement a un
+   *  sens, pas sur chaque ouverture du panneau Options. */
+  onRelancer?: () => void
+}
 
-export function RecapCompteClient({ client }: Props) {
+export function RecapCompteClient({ client, onRelancer }: Props) {
   const { facturesActives } = useAppData()
   const [payeesDeveloppees, setPayeesDeveloppees] = useState(false)
   const [payeesData, setPayeesData] = useState<FactureDetail[]>([])
@@ -142,9 +148,11 @@ export function RecapCompteClient({ client }: Props) {
     // carte elle-meme cliquable — ses liens de facture, son depliage des
     // payees et son survol continuent de fonctionner.
     <div
-      className="fixed top-0 bottom-0 z-[45] flex items-center justify-center p-5 pointer-events-none"
+      className="fixed top-0 bottom-0 z-[45] flex flex-col items-center justify-center p-5 pointer-events-none"
       style={{ left: 220, right: 380 }}
     >
+      {/* La carte et son bouton forment une colonne : sans ca, le bouton se
+          poserait A COTE de la carte, le cadre etant en flex ligne. */}
       <div
         className="pointer-events-auto w-[680px] max-h-[72vh] bg-white rounded-2xl flex flex-col overflow-hidden transition-opacity duration-200"
         style={{ opacity: 0.87, boxShadow: '0 8px 32px rgba(14,26,43,0.13), 0 2px 8px rgba(14,26,43,0.06)' }}
@@ -212,6 +220,28 @@ export function RecapCompteClient({ client }: Props) {
           {payeesDeveloppees && payeesData.map(f => <LigneFac key={f.numero_piece} f={f} opaque />)}
         </div>
       </div>
+
+      {/* IL SORT DE SOUS LA CARTE, il ne flotte pas a cote. La marge negative
+          le fait chevaucher le bord bas, ce qui le rattache visuellement au
+          client affiche au-dessus — un bouton pose dans le vide laisserait
+          croire qu'il relance la liste entiere.
+
+          Il est aligne a droite sur la largeur de la carte, la ou l'oeil
+          arrive apres avoir lu les montants. */}
+      {onRelancer && (
+        <div className="pointer-events-auto w-[680px] flex justify-end -mt-3 flex-shrink-0">
+          <button
+            type="button"
+            onClick={onRelancer}
+            className="flex items-center gap-2 text-[13px] font-bold text-white bg-ockham-teal hover:bg-ockham-teal-dark px-5 py-2.5 rounded-xl shadow-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 4h16v16H4z" /><polyline points="4 7 12 13 20 7" />
+            </svg>
+            Relancer
+          </button>
+        </div>
+      )}
     </div>
   )
 }

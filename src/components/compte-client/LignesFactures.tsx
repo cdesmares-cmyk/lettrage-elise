@@ -4,6 +4,7 @@ import type { FactureDetail, StatutFacture, CommentaireFacture, StatutJuridique 
 import { useRole } from '../../contexts/RoleContext'
 import { IcFileText, IcInfo } from '../Icones'
 import { BadgeStatutFacture, OptionsStatutFacture } from '../BadgeStatutFacture'
+import { CodeClient } from '../ui/CodeClient'
 import { STATUTS_FACTURE, libelleStatut } from '../../lib/statutsFacture'
 import { SEUIL_RERELANCE_JOURS } from '../../lib/relanceGardeFou'
 import { NumeroPiece } from '../NumeroPiece'
@@ -23,6 +24,8 @@ interface Props {
   onNePasRelancerChange?: (numeros: string[], valeur: boolean) => Promise<boolean>
   onHistorique?: (fac: FactureDetail) => void
   onRelancer?: (codeClient: string) => void
+  /** Ouvre le recap d'encours du client, sans quitter la liste. */
+  onOuvrirRecap?: (codeClient: string) => void
   derniereRelanceParClient?: Map<string, string>
   compact?: boolean
   commentaires?: Map<string, CommentaireFacture>
@@ -116,7 +119,7 @@ function ColTh({ label, col, sort, dir, onSort, align = 'left' }: {
   )
 }
 
-export function LignesFactures({ factures, chargement, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, onRelancer, derniereRelanceParClient, compact, controlSort, commentaires, onOuvrirCommentaire, recherche, statutJuridiqueMap, filtresBodacc, onBodaccToggle, onBodaccSetAll }: Props) {
+export function LignesFactures({ factures, chargement, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, onRelancer, onOuvrirRecap, derniereRelanceParClient, compact, controlSort, commentaires, onOuvrirCommentaire, recherche, statutJuridiqueMap, filtresBodacc, onBodaccToggle, onBodaccSetAll }: Props) {
   const { peutModifier } = useRole()
   const [popupOpen, setPopupOpen] = useState<string | null>(null)
   const [selection, setSelection] = useState<Set<string>>(new Set())
@@ -334,7 +337,19 @@ export function LignesFactures({ factures, chargement, onStatutChange, onStatuts
                 )}
                 {!compact && (
                   <td className="px-3 py-2">
-                    <span className="font-mono text-[10px] font-bold text-ockham-teal bg-ockham-teal-muted px-1.5 py-0.5 rounded">{f.code_client}</span>
+                    {/* La capsule partagee remplace un balisage ecrit a la
+                        main qui lui ressemblait sans etre elle : meme teal,
+                        meme fond, mais ni survol, ni clic, ni focus clavier.
+                        Un code client doit se comporter pareil partout.
+
+                        ICI IL N'OUVRE PAS LA FICHE : on y est deja. Il ouvre
+                        le recap d'encours, qui se referme et rend la liste
+                        intacte — c'est ce qui permet d'enchainer piece apres
+                        piece sans jamais perdre sa place. */}
+                    <CodeClient
+                      code={f.code_client}
+                      onOuvrir={onOuvrirRecap ? () => onOuvrirRecap(f.code_client) : undefined}
+                    />
                   </td>
                 )}
                 {!compact && (

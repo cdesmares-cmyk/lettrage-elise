@@ -32,6 +32,7 @@ interface Props {
   onNePasRelancerChange?: (numeros: string[], valeur: boolean) => Promise<boolean>
   onHistorique?: (fac: FactureDetail) => void
   onRelancer?: (codeClient: string) => void
+  onOuvrirRecap?: (codeClient: string) => void
   derniereRelanceParClient?: Map<string, string>
   commentaires?: Map<string, CommentaireFacture>
   onOuvrirCommentaire?: (fac: FactureDetail) => void
@@ -42,7 +43,7 @@ interface Props {
   recherche?: string
 }
 
-export function TableFacturesFlat({ clients, getFactures, estChargement, onExpand, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, onRelancer, derniereRelanceParClient, commentaires, onOuvrirCommentaire, dateDebut, dateFin, onDateDebutChange, onDateFinChange, recherche }: Props) {
+export function TableFacturesFlat({ clients, getFactures, estChargement, onExpand, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, onRelancer, onOuvrirRecap, derniereRelanceParClient, commentaires, onOuvrirCommentaire, dateDebut, dateFin, onDateDebutChange, onDateFinChange, recherche }: Props) {
   const codes = clients.map(c => c.code_dso)
   const [page, setPage] = useState(0)
 
@@ -273,6 +274,7 @@ export function TableFacturesFlat({ clients, getFactures, estChargement, onExpan
         onNePasRelancerChange={onNePasRelancerChange}
         onHistorique={onHistorique}
         onRelancer={onRelancer}
+        onOuvrirRecap={onOuvrirRecap}
         derniereRelanceParClient={derniereRelanceParClient}
         commentaires={commentaires}
         onOuvrirCommentaire={onOuvrirCommentaire}
