@@ -317,6 +317,45 @@ export function useRelances() {
     return [...parEnvoi.values()].sort((a, b) => b.envoye_le.localeCompare(a.envoye_le))
   }, [relancesAuto])
 
+  // LE DERNIER PASSAGE DU ROBOT, et non le total depuis la mise en service.
+  //
+  // Le compteur de l'onglet affichait le cumul : 69 au 2026-12-23, et il ne
+  // pouvait que monter. Un badge qui grossit indefiniment ne dit plus rien —
+  // il ne repond ni a « le robot a-t-il tourne cette nuit ? » ni a « combien
+  // est-il parti ? », qui sont les deux seules questions qu'on se pose en
+  // ouvrant cet ecran le matin.
+  //
+  // UN PASSAGE = UN JOUR, et non un horodatage. Le cron ecrit ses journaux
+  // PAR LOTS : `relance-auto` boucle sur des paquets de destinataires et fait
+  // un INSERT par paquet, donc un meme passage produit plusieurs `now()`
+  // differents. Retenir le timestamp maximum ne compterait que le dernier
+  // paquet. Le cron tournant une fois par nuit, le jour est la bonne maille.
+  //
+  // Les rebonds sont comptes : le robot a bien tenté l'envoi, et c'est ce que
+  // le badge annonce. Leur part se lit dans le reporting.
+  //
+  // LE JOUR EST CALCULE EN LOCAL, pas en decoupant la chaine ISO. Un
+  // envoye_le.slice(0, 10) rendrait la date UTC : pour un envoi a 23 h 30
+  // heure de Paris, il designerait le lendemain. Le graphique de reporting
+  // range ses batons par jour LOCAL — les deux compteraient alors des jours
+  // differents, et le badge contredirait le graphique une nuit sur deux.
+  const dernierPassageAuto = useMemo<{ jour: string; nb: number } | null>(() => {
+    const jourLocal = (iso: string): string => {
+      const d = new Date(iso)
+      if (Number.isNaN(d.getTime())) return ''
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const j = String(d.getDate()).padStart(2, '0')
+      return d.getFullYear() + '-' + m + '-' + j
+    }
+    let dernier = ''
+    for (const e of envoisAuto) {
+      const j = jourLocal(e.envoye_le)
+      if (j > dernier) dernier = j
+    }
+    if (!dernier) return null
+    return { jour: dernier, nb: envoisAuto.filter(e => jourLocal(e.envoye_le) === dernier).length }
+  }, [envoisAuto])
+
   // Date du dernier envoi ABOUTI par client. Un rebond ne compte pas : le
   // client n'a rien recu, le relancer a nouveau n'est pas un doublon.
   const derniereRelanceAutoParClient = useMemo(() => {
@@ -382,5 +421,5 @@ export function useRelances() {
     return true
   }
 
-  return { relances, chargement, kpis, mettreAJourStatut, mettreAJourNote, archiver, seuilSansSuite, facturesMapRelances, lettragesMap, recharger, relancesAuto, envoisAuto, derniereRelanceAutoParClient }
+  return { relances, chargement, kpis, mettreAJourStatut, mettreAJourNote, archiver, seuilSansSuite, facturesMapRelances, lettragesMap, recharger, relancesAuto, envoisAuto, dernierPassageAuto, derniereRelanceAutoParClient }
 }

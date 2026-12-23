@@ -39,17 +39,26 @@ const IcRobot = () => (
 
 type OngletRelances = EtatVueRelance | 'auto'
 
+const _jourLong = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
+/** 'AAAA-MM-JJ' -> '23 décembre'. Découpé à la main plutôt que passé à Date :
+ *  new Date('2026-12-23') est interprété en UTC et recule d'un jour à l'ouest
+ *  de Greenwich. */
+function fmtJour(iso: string): string {
+  const [a, m, j] = iso.split('-').map(Number)
+  return _jourLong.format(new Date(a, m - 1, j))
+}
+
 function infoStrip(seuil: number): Record<OngletRelances, string> {
   return {
     en_cours:   `1 relance affichée par client · seuil sans suite : ${seuil} jours · alerte à J-${seuil - 10}`,
     payee:      'Paiement détecté automatiquement à l\'ouverture · archivage automatique à 60 jours',
     sans_suite: `Aucun retour client depuis ${seuil} jours · archivage automatique à 60 jours`,
-    auto:       'Envois du robot · une ligne par email, pas par facture · le détail des factures est dans l\'infobulle du compteur',
+    auto:       'Envois du robot · une ligne par email, pas par facture · le compteur de l\'onglet indique le DERNIER PASSAGE, le tableau liste tout l\'historique',
   }
 }
 
 export function PageRelances() {
-  const { relances, chargement, mettreAJourStatut, mettreAJourNote, archiver, seuilSansSuite, facturesMapRelances, lettragesMap, envoisAuto } = useRelances()
+  const { relances, chargement, mettreAJourStatut, mettreAJourNote, archiver, seuilSansSuite, facturesMapRelances, lettragesMap, envoisAuto, dernierPassageAuto } = useRelances()
   const { isCommercial, peutModifier } = useRole()
   const [ongletActif, setOngletActif] = useState<OngletRelances>('en_cours')
   const [reportingOuvert, setReportingOuvert] = useState(false)
@@ -149,7 +158,22 @@ export function PageRelances() {
               val: o.id,
               label: o.label,
               icon: o.icon,
-              badge: o.id === 'auto' ? envoisAuto.length : grouped[o.id].length,
+              // LE BADGE « AUTO » NE COMPTE PLUS LA MEME CHOSE QUE LES AUTRES,
+              // et c'est assume : les trois premiers onglets montrent un STOCK
+              // a traiter, celui-ci montre un EVENEMENT. Un cumul depuis la
+              // mise en service ne se regarde jamais — il ne dit ni si le robot
+              // a tourne cette nuit, ni combien est parti.
+              //
+              // Le tableau, lui, reste complet. Deux chiffres differents sur un
+              // meme ecran, c'est ce qui coute des matinees quand rien ne le
+              // dit : l'infobulle du badge et le bandeau sous la barre le
+              // disent tous les deux.
+              badge: o.id === 'auto' ? (dernierPassageAuto?.nb ?? 0) : grouped[o.id].length,
+              title: o.id === 'auto'
+                ? (dernierPassageAuto
+                    ? `Dernier passage du robot le ${fmtJour(dernierPassageAuto.jour)} · ${dernierPassageAuto.nb} envoi${dernierPassageAuto.nb > 1 ? 's' : ''}. Le tableau liste les ${envoisAuto.length} envois enregistrés.`
+                    : 'Le robot n\'a encore envoyé aucune relance.')
+                : undefined,
             }))}
           />
           {/* RESERVE A L'ONGLET AUTO, et c'est une limite assumee : seuls les
