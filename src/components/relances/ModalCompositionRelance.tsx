@@ -333,8 +333,20 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
           objet pose devant soi. Les deux animations ne jouent qu'a l'ouverture :
           a la fermeture le composant est demonte, et refermer reste instantane. */}
       <div className="animate-voile fixed inset-0 bg-black/40 backdrop-blur-sm z-40" onClick={onFermer} />
-      <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[72px] pb-4">
-        <div className="animate-fenetre bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[calc(100vh-88px)] flex flex-col overflow-hidden">
+      {/* CE CADRE NE DOIT PAS ATTRAPER LES CLICS, et c'est la deuxième fois
+          que ce piège se présente — RecapCompteClient portait exactement le
+          même défaut.
+
+          Il est transparent, mais il couvre tout l'écran et il est posé
+          AU-DESSUS du voile (z-50 contre z-40). Il interceptait donc chaque
+          clic : le voile portait bien son `onClick` de fermeture, plus aucun
+          clic ne l'atteignait. On croyait la fermeture non branchée, elle
+          était seulement hors de portée.
+
+          `pointer-events-none` le rend traversant, `pointer-events-auto` rend
+          la fenêtre elle-même cliquable. */}
+      <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[72px] pb-4 pointer-events-none">
+        <div className="animate-fenetre pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[calc(100vh-88px)] flex flex-col overflow-hidden">
 
           {/* Header */}
           <div

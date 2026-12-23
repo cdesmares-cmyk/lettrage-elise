@@ -20,8 +20,13 @@ export function ModalParametresRelances({ onClose, ongletInitial = 'scenarios' }
   return (
     <>
       <div className="animate-voile fixed inset-0 bg-black/40 backdrop-blur-sm z-40" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="animate-fenetre-rebond bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      {/* `pointer-events-none` sur le cadre, `auto` sur la fenêtre : sans ça,
+          ce conteneur transparent en z-50 couvre le voile en z-40 et avale
+          tous les clics. La fermeture au clic dans le vide paraissait non
+          branchée alors qu'elle était hors de portée — même défaut que
+          ModalCompositionRelance et RecapCompteClient. */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div className="animate-fenetre-rebond pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
 
           <div className="flex items-center justify-between px-6 py-4 flex-shrink-0 rounded-t-2xl" style={{ background: '#0E1A2B' }}>
             <div className="flex items-center gap-3">

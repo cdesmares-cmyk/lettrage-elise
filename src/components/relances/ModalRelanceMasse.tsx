@@ -340,8 +340,13 @@ const DELAI_DEMARRAGE_S = 10
 
       <div className={enArrierePlan ? 'hidden' : ''}>
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40" onClick={!progression.enCours ? onFermer : undefined} />
-      <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[72px] pb-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[calc(100vh-88px)] flex flex-col overflow-hidden">
+      {/* `pointer-events-none` sur le cadre : en z-50 et transparent, il
+          couvrait le voile en z-40 et avalait tous les clics. Le garde-fou
+          ci-dessus — pas de fermeture pendant un envoi en cours — n'avait
+          d'ailleurs jamais eu l'occasion de servir, puisque aucun clic
+          n'atteignait le voile. */}
+      <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[72px] pb-4 pointer-events-none">
+        <div className="pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[calc(100vh-88px)] flex flex-col overflow-hidden">
 
           {/* Header */}
           <div
