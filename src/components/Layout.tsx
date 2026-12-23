@@ -284,7 +284,26 @@ export function Layout() {
       {modaleStructure && <ModalChangerStructure onFermer={() => setModaleStructure(false)} />}
 
       {/* ── ZONE DROITE ── */}
-      <main className="flex-1 overflow-y-auto px-6 py-6 dark:bg-slate-950">
+      {/* LA GOUTTIÈRE DE DÉFILEMENT EST RÉSERVÉE EN PERMANENCE.
+          Sans `scrollbar-gutter: stable`, cette zone est la seule qui défile :
+          sa barre apparaît quand le contenu dépasse et disparaît quand il tient
+          dans la hauteur. Et une barre qui apparaît PREND SA PLACE SUR LA
+          LARGEUR — une quinzaine de pixels sous Windows.
+
+          Tout l'écran se décale donc à chaque changement de vue qui change la
+          hauteur du contenu : signalé par Clément le 2026-12-23 sur Compte
+          client, en passant de « Nébuleuse » — vide à cause d'une recherche en
+          cours — à « Comptes client ». Les cartes de KPI, la barre d'onglets et
+          le tableau s'élargissent tous ensemble de quelques pixels, ce qui se
+          lit comme une instabilité sans qu'on sache d'où elle vient.
+
+          `stable` réserve la gouttière même sans barre : la largeur utile ne
+          bouge plus jamais, quelle que soit la page. Le navigateur qui ne
+          connaît pas la propriété l'ignore et retrouve le comportement actuel.
+
+          Écrit en propriété arbitraire : Tailwind n'a pas d'utilitaire pour
+          `scrollbar-gutter`. */}
+      <main className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-6 py-6 dark:bg-slate-950">
         <div className="max-w-screen-xl mx-auto">
           <Outlet />
         </div>
