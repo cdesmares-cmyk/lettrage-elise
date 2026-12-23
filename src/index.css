@@ -266,6 +266,29 @@
 .cascade tbody tr:nth-child(7) { animation-delay: 0.32s; }
 .cascade tbody tr:nth-child(8) { animation-delay: 0.36s; }
 
+/* LE BOUTON QUI ARRIVE SOUS UNE FENETRE DE CONSULTATION.
+ *
+ * Il entre APRES elle, pas avec elle. Le delai de 0,18 s laisse la fenetre se
+ * poser d'abord : on lit le client, puis l'action apparait. Les faire entrer
+ * ensemble donnerait deux objets qui bougent en meme temps, et on ne saurait
+ * pas lequel regarder.
+ *
+ * Il descend depuis le bord de la carte plutot que de monter : il SORT de
+ * dessous, ce qui dit d'ou il vient et a quoi il se rapporte. Un bouton qui
+ * monte depuis le bas de l'ecran serait un objet sans parent.
+ *
+ * `backwards` et non `both` — voir le piege du transform retenu, qui fait
+ * d'un element le referent de ses descendants en position fixed.
+ */
+@keyframes bouton-sort {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-bouton-sort {
+  animation: bouton-sort 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation-delay: 0.18s;
+}
+
 /* LA CLOCHE SONNE TANT QU'ON N'A PAS LU.
  *
  * UNE SECOUSSE BREVE SUIVIE D'UN LONG SILENCE, et non une vibration continue.

@@ -663,17 +663,24 @@ export function PageCompteClient() {
         key={clientOptionsDso ?? 'none'}
         client={clientOptions}
         onFermer={() => { setClientOptionsDso(null); setPanneauOngletInitial('infos') }}
-        // LE BOUTON FLOTTANT N'APPARAÎT QUE DEPUIS LA VUE FACTURES, et c'est
-        // voulu : c'est la seule où l'on dépouille une liste de pièces et où
-        // enchaîner « je regarde, j'ouvre, je relance, je reprends » a un
-        // sens. Depuis la vue Comptes client, chaque ligne porte déjà son
-        // propre bouton Relancer — un second, flottant, ferait doublon.
+        // LE BOUTON FLOTTANT EST OFFERT DEPUIS TOUTES LES VUES, et c'est une
+        // correction : je l'avais d'abord réservé à la vue Factures, en
+        // jugeant qu'il ferait doublon avec le bouton Relancer de chaque ligne
+        // de la vue Comptes client.
+        //
+        // C'était faux. QUAND LE PANNEAU EST OUVERT, LE VOILE COUVRE LA LIGNE :
+        // son bouton n'est plus atteignable. Sans bouton flottant, il faut
+        // fermer le panneau, retrouver la ligne, puis cliquer — trois gestes
+        // pour revenir à une action qu'on venait d'avoir sous les yeux.
+        //
+        // La règle est donc simple et sans exception : le panneau propose
+        // toujours de relancer le client qu'il affiche.
         //
         // Le panneau se ferme en ouvrant la relance : les deux se posent au
         // même niveau, et les superposer donnerait une fenêtre par-dessus un
         // tiroir sans qu'on sache lequel on quitte en cliquant dans le vide.
         // La vue, elle, ne change pas — on revient sur la liste intacte.
-        onRelancer={vue === 'factures' && clientOptions ? () => {
+        onRelancer={clientOptions ? () => {
           setClientOptionsDso(null)
           setPanneauOngletInitial('infos')
           setClientRelance(clientOptions)

@@ -221,19 +221,23 @@ export function RecapCompteClient({ client, onRelancer }: Props) {
         </div>
       </div>
 
-      {/* IL SORT DE SOUS LA CARTE, il ne flotte pas a cote. La marge negative
-          le fait chevaucher le bord bas, ce qui le rattache visuellement au
-          client affiche au-dessus — un bouton pose dans le vide laisserait
-          croire qu'il relance la liste entiere.
+      {/* FRANCHEMENT DETACHE DE LA CARTE, et non glisse sous son bord.
+          Premiere version : une marge negative le faisait chevaucher le bord
+          bas. Clement l'a trouve trop colle — et il avait raison, un bouton a
+          moitie sous une carte semi-transparente a l'air d'un element qu'on a
+          oublie de masquer. Avec un vrai ecart, il se lit comme ce qu'il est :
+          l'action qui suit la lecture.
 
-          Il est aligne a droite sur la largeur de la carte, la ou l'oeil
-          arrive apres avoir lu les montants. */}
+          Il reste aligne a droite sur la largeur de la carte — la ou l'oeil
+          arrive apres avoir parcouru les montants — pour qu'on sache a quoi il
+          se rapporte malgre la distance. */}
       {onRelancer && (
-        <div className="pointer-events-auto w-[680px] flex justify-end -mt-3 flex-shrink-0">
+        <div className="pointer-events-auto w-[680px] flex justify-end mt-4 flex-shrink-0">
           <button
             type="button"
             onClick={onRelancer}
-            className="flex items-center gap-2 text-[13px] font-bold text-white bg-ockham-teal hover:bg-ockham-teal-dark px-5 py-2.5 rounded-xl shadow-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
+            className="animate-bouton-sort flex items-center gap-2 text-[13px] font-bold text-white bg-ockham-teal hover:bg-ockham-teal-dark px-5 py-2.5 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ockham-teal"
+            style={{ boxShadow: '0 6px 20px rgba(76,197,187,0.38), 0 2px 6px rgba(14,26,43,0.12)' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4 4h16v16H4z" /><polyline points="4 7 12 13 20 7" />
