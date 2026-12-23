@@ -13,6 +13,7 @@ import { ModalParametresRelances } from '../components/admin/ModalParametresRela
 import { useRole } from '../contexts/RoleContext'
 import { IcSliders } from '../components/Icones'
 import { OngletsGlissants } from '../components/ui/OngletsGlissants'
+import { ModalReportingAuto } from '../components/relances/ModalReportingAuto'
 
 const IcClock = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -51,6 +52,7 @@ export function PageRelances() {
   const { relances, chargement, mettreAJourStatut, mettreAJourNote, archiver, seuilSansSuite, facturesMapRelances, lettragesMap, envoisAuto } = useRelances()
   const { isCommercial, peutModifier } = useRole()
   const [ongletActif, setOngletActif] = useState<OngletRelances>('en_cours')
+  const [reportingOuvert, setReportingOuvert] = useState(false)
   const [scenariosOuvert, setScenariosOuvert] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [filtreOp, setFiltreOp] = useState('tous')
@@ -135,7 +137,7 @@ export function PageRelances() {
 
       {/* Navigation 3 onglets */}
       <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
-        <div className="px-5 py-3 border-b border-gray-100">
+        <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3 flex-wrap">
           {/* Meme composant que la barre de l'ecran Compte client : deux
               barres de vues doivent se comporter pareil, ce qui n'etait pas le
               cas tant que chacune peignait son propre fond actif. */}
@@ -150,6 +152,21 @@ export function PageRelances() {
               badge: o.id === 'auto' ? envoisAuto.length : grouped[o.id].length,
             }))}
           />
+          {/* RESERVE A L'ONGLET AUTO, et c'est une limite assumee : seuls les
+              envois du robot sont journalises avec un statut (envoye / bounce).
+              Les relances manuelles n'ont pas d'equivalent, un bouton partout
+              promettrait un graphique qu'on ne saurait pas remplir. */}
+          {ongletActif === 'auto' && (
+            <button
+              onClick={() => setReportingOuvert(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 bg-white border border-gray-200 hover:border-ockham-teal hover:text-ockham-teal px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex-shrink-0"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M3 3v18h18" /><rect x="7" y="10" width="3" height="7" /><rect x="13" y="6" width="3" height="11" />
+              </svg>
+              Reporting
+            </button>
+          )}
         </div>
 
         {/* Info strip contextuel */}
@@ -204,6 +221,12 @@ export function PageRelances() {
       )}
 
       {scenariosOuvert && <ModalParametresRelances onClose={() => setScenariosOuvert(false)} />}
+
+      {/* Les envois lui sont PASSES, pas rechargés : le regroupement par email
+          vit dans useRelances et ne doit exister qu'une fois. */}
+      {reportingOuvert && (
+        <ModalReportingAuto envois={envoisAuto} onClose={() => setReportingOuvert(false)} />
+      )}
     </div>
   )
 }
