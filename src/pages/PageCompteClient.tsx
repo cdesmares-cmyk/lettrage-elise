@@ -49,6 +49,11 @@ export function PageCompteClient() {
   const [panneauOngletInitial, setPanneauOngletInitial] = useState<'infos' | 'contacts' | 'relances' | 'bodacc' | 'commentaires'>('infos')
   const [facCommentaireOngletInitial, setFacCommentaireOngletInitial] = useState<'infos' | 'equipe' | 'commentaires'>('infos')
   const [clientRelance, setClientRelance] = useState<CompteClient | null>(null)
+  /** Le client vers le panneau duquel REVENIR si la relance est abandonnee.
+   *  Pose uniquement quand la relance a ete ouverte DEPUIS ce panneau : une
+   *  relance lancee depuis une ligne de liste n'a aucun panneau d'ou elle
+   *  viendrait, et en ouvrir un a la fermeture serait une surprise. */
+  const [retourOptionsDso, setRetourOptionsDso] = useState<string | null>(null)
   const [clientCorrection, setClientCorrection] = useState<CompteClient | null>(null)
   const gmailAuth    = useGmailAuth()
   const outlookAuth  = useOutlookAuth()
@@ -681,6 +686,7 @@ export function PageCompteClient() {
         // tiroir sans qu'on sache lequel on quitte en cliquant dans le vide.
         // La vue, elle, ne change pas — on revient sur la liste intacte.
         onRelancer={clientOptions ? () => {
+          setRetourOptionsDso(clientOptions.code_dso)
           setClientOptionsDso(null)
           setPanneauOngletInitial('infos')
           setClientRelance(clientOptions)
@@ -739,14 +745,35 @@ export function PageCompteClient() {
               dernieresRelances.get(clientRelance.code_dso),
             )
           : null}
-        onFermer={() => setClientRelance(null)}
-        onSent={() => { setClientRelance(null); rechargerRelances() }}
+        // ABANDONNER RAMÈNE D'OÙ L'ON VIENT, ENVOYER FAIT AVANCER.
+        //
+        // Fermer sans envoyer — clic dans le vide, Échap, croix — rouvre le
+        // panneau du client. On y était une seconde plus tôt, et le refermer
+        // obligerait à refaire le chemin : retrouver la ligne, recliquer le
+        // code. Un abandon ne doit rien coûter.
+        //
+        // Une fois la relance PARTIE, c'est l'inverse : ce client est traité,
+        // on retourne à la liste pour prendre le suivant. Rouvrir son panneau
+        // ajouterait un clic de fermeture à chaque tour de boucle.
+        //
+        // Le retour n'a lieu que si la relance venait du panneau. Lancée
+        // depuis une ligne de liste, elle n'a pas de panneau d'origine, et en
+        // ouvrir un à la fermeture serait une surprise.
+        onFermer={() => {
+          setClientRelance(null)
+          if (retourOptionsDso) { setClientOptionsDso(retourOptionsDso); setRetourOptionsDso(null) }
+        }}
+        onSent={() => { setClientRelance(null); setRetourOptionsDso(null); rechargerRelances() }}
         gmailAuth={messagerie}
         commentaires={commentaires}
         onOuvrirContacts={clientRelance ? () => {
           setPanneauOngletInitial('contacts')
           setClientOptionsDso(clientRelance.code_dso)
           setClientRelance(null)
+          // On rejoint le panneau par ce chemin-ci : la consigne de retour
+          // n'a plus d'objet, et la laisser rouvrirait le panneau une seconde
+          // fois à la prochaine fermeture de relance.
+          setRetourOptionsDso(null)
         } : undefined}
       />
 
