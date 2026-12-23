@@ -83,11 +83,25 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
   const [emailCommercial, setEmailCommercial] = useState<string | null>(null)
   const [ccCommercial, setCcCommercial] = useState(false)
 
+  // « A-T-ON TOUCHE A QUELQUE CHOSE ? » — ce qui decide si le clic dans le
+  // vide a le droit de fermer.
+  //
+  // Un drapeau pose a la main plutot qu'une comparaison avec l'etat initial :
+  // cet etat-la se construit en plusieurs effets asynchrones — contacts par
+  // defaut, factures impayees, scenario, signature, e-mail du commercial — et
+  // savoir QUAND il est « pose » serait une devinette. Un drapeau ne se
+  // trompe pas : il n'est vrai que si un geste l'a rendu vrai.
+  const [touche, setTouche] = useState(false)
+
   useEffect(() => {
     if (estConnecte) recupererSignature().then(sig => { setSignature(sig); setSignatureEdition(sig ?? '') })
   }, [estConnecte])
 
   useEffect(() => {
+    // Le drapeau suit le client : la fenetre est reutilisee d'un client a
+    // l'autre, et une retouche faite sur le precedent bloquerait la fermeture
+    // du suivant.
+    setTouche(false)
     setEmailCommercial(null)
     setCcCommercial(false)
     if (!client?.commercial_id) return
@@ -158,10 +172,16 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
       : buildHtml(lignesFactures, signature)
     : buildHtml(lignesFactures, signature)
 
+  // CES DEUX-LA SE MARQUENT A LA MAIN. Les champs de saisie et les cases a
+  // cocher sont attrapes par les onInput/onChange poses sur la fenetre, mais
+  // choisir un contact ou une facture se fait ici par un clic sur une ligne :
+  // aucun evenement de formulaire n'est emis.
   function toggleContact(id: string) {
+    setTouche(true)
     setContactsSel(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
   function toggleFacture(num: string) {
+    setTouche(true)
     setFacturesSel(prev => prev.includes(num) ? prev.filter(x => x !== num) : [...prev, num])
   }
 
@@ -332,7 +352,19 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
           de 3 % puis se pose — c'est ce depassement qui la fait lire comme un
           objet pose devant soi. Les deux animations ne jouent qu'a l'ouverture :
           a la fermeture le composant est demonte, et refermer reste instantane. */}
-      <div className="animate-voile fixed inset-0 bg-black/40 backdrop-blur-sm z-40" onClick={onFermer} />
+      {/* ON NE FERME AU CLIC QUE SI RIEN N'A ETE TOUCHE. Composer une relance
+          prend deux minutes ; un clic un peu large a cote de la fenetre ne
+          doit pas les effacer. Rien n'a bouge, on ferme sans ceremonie — il
+          n'y a rien a perdre. */}
+      <div
+        className="animate-voile fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
+        onClick={() => {
+          if (!touche) { onFermer(); return }
+          // Un refus silencieux ferait croire a une fermeture en panne : on a
+          // deja passe une session a chercher ce defaut-la ailleurs.
+          toast('Relance en cours de preparation — « Annuler » pour fermer', { icon: '✏️' })
+        }}
+      />
       {/* CE CADRE NE DOIT PAS ATTRAPER LES CLICS, et c'est la deuxième fois
           que ce piège se présente — RecapCompteClient portait exactement le
           même défaut.
@@ -346,7 +378,24 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
           `pointer-events-none` le rend traversant, `pointer-events-auto` rend
           la fenêtre elle-même cliquable. */}
       <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[72px] pb-4 pointer-events-none">
-        <div className="animate-fenetre pointer-events-auto bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[calc(100vh-88px)] flex flex-col overflow-hidden">
+        {/* LA ZONE MORTE, large de 28 px tout autour de la fenetre.
+            Un clic qui frole le bord — on visait la croix, on a glisse —
+            tombe dedans et ne fait rien. Au-dela seulement, il traverse le
+            cadre et atteint le voile.
+
+            Elle est portee par un enfant en absolu plutot que par un
+            remplissage du cadre : la fenetre est en overflow-hidden, un
+            pseudo-element ou un debordement y serait rogne. */}
+        <div className="pointer-events-auto relative w-full max-w-6xl max-h-[calc(100vh-88px)] flex">
+          <span aria-hidden className="absolute -inset-7 rounded-3xl" />
+          <div className="animate-fenetre relative bg-white rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden"
+            // Les champs de saisie et les cases a cocher remontent jusqu'ici :
+            // deux lignes couvrent tout ce qui se tape ou se coche, sans
+            // marquer « touche » sur un simple changement d'onglet ou un
+            // defilement, comme le ferait un onClick pose au meme endroit.
+            onInput={() => setTouche(true)}
+            onChange={() => setTouche(true)}
+          >
 
           {/* Header */}
           <div
@@ -618,7 +667,7 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
                               <button
                                 key={s.id}
                                 type="button"
-                                onClick={() => { setScenarioId(s.id); setDropdownOuvert(false) }}
+                                onClick={() => { setTouche(true); setScenarioId(s.id); setDropdownOuvert(false) }}
                                 className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors hover:bg-gray-50 ${scenarioId === s.id ? 'bg-ockham-teal-muted' : ''}`}
                               >
                                 <span className="flex-shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-ockham-teal-muted text-ockham-teal border border-ockham-teal/20">EXT</span>
@@ -632,7 +681,7 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
                                   <button
                                     key={s.id}
                                     type="button"
-                                    onClick={() => { setScenarioId(s.id); setDropdownOuvert(false) }}
+                                    onClick={() => { setTouche(true); setScenarioId(s.id); setDropdownOuvert(false) }}
                                     className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors ${scenarioId === s.id ? 'bg-blue-50' : 'bg-blue-50/30 hover:bg-blue-50/60'}`}
                                   >
                                     <span className="flex-shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-200">INT</span>
@@ -712,6 +761,7 @@ export function ModalCompositionRelance({ client, onFermer, onSent, gmailAuth, c
                 : (estConnecte ? `✉ Envoyer via ${nomProvider} (+10 pts)` : '✉ Enregistrer la relance (+10 pts)')}
             </button>
           </div>
+        </div>
         </div>
       </div>
       {scenariosOuvert && <ModalParametresRelances onClose={() => setScenariosOuvert(false)} ongletInitial="scenarios" />}
