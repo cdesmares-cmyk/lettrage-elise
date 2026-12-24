@@ -254,17 +254,24 @@
   from { opacity: 0; transform: translateY(-5px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.cascade tbody tr {
+/* DEUX SELECTEURS POUR UNE SEULE INTENTION. `.cascade` vise `tbody tr` : il
+ * ne sert donc que les vrais tableaux. Les remises listent leurs lignes en
+ * `div`, et la cascade n'y prenait pas — le detail s'ouvrait d'un bloc.
+ * `.cascade-blocs` vise les enfants directs, pour ces listes-la. Meme
+ * animation, memes retards : une seule definition a tenir.
+ */
+.cascade tbody tr,
+.cascade-blocs > * {
   animation: cascade-ligne 0.24s ease both;
 }
-.cascade tbody tr:nth-child(1) { animation-delay: 0.08s; }
-.cascade tbody tr:nth-child(2) { animation-delay: 0.12s; }
-.cascade tbody tr:nth-child(3) { animation-delay: 0.16s; }
-.cascade tbody tr:nth-child(4) { animation-delay: 0.20s; }
-.cascade tbody tr:nth-child(5) { animation-delay: 0.24s; }
-.cascade tbody tr:nth-child(6) { animation-delay: 0.28s; }
-.cascade tbody tr:nth-child(7) { animation-delay: 0.32s; }
-.cascade tbody tr:nth-child(8) { animation-delay: 0.36s; }
+.cascade tbody tr:nth-child(1), .cascade-blocs > *:nth-child(1) { animation-delay: 0.08s; }
+.cascade tbody tr:nth-child(2), .cascade-blocs > *:nth-child(2) { animation-delay: 0.12s; }
+.cascade tbody tr:nth-child(3), .cascade-blocs > *:nth-child(3) { animation-delay: 0.16s; }
+.cascade tbody tr:nth-child(4), .cascade-blocs > *:nth-child(4) { animation-delay: 0.20s; }
+.cascade tbody tr:nth-child(5), .cascade-blocs > *:nth-child(5) { animation-delay: 0.24s; }
+.cascade tbody tr:nth-child(6), .cascade-blocs > *:nth-child(6) { animation-delay: 0.28s; }
+.cascade tbody tr:nth-child(7), .cascade-blocs > *:nth-child(7) { animation-delay: 0.32s; }
+.cascade tbody tr:nth-child(8), .cascade-blocs > *:nth-child(8) { animation-delay: 0.36s; }
 
 /* LE BOUTON QUI ARRIVE SOUS UNE FENETRE DE CONSULTATION.
  *

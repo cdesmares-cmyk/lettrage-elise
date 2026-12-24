@@ -1,11 +1,12 @@
 // Modale d'extraction des lettrages — onglets [Interne] et [Comptable]
 import { useState } from 'react'
-import { IcDownload, IcX, IcLoader } from '../Icones'
+import { IcDownload, IcLoader } from '../Icones'
 import { exporterLettrageXls } from '../../lib/exportLettrageXls'
 import { TabExportComptable } from './TabExportComptable'
 import type { ExportComptable } from '../../hooks/useExportComptable'
 import { debutMoisLocal, todayLocal } from '../../lib/dates'
 import toast from 'react-hot-toast'
+import { ModalBase } from '../admin/ModalBase'
 
 interface Props {
   ouvert: boolean
@@ -86,21 +87,19 @@ export function ModalExtractionLettrage({ ouvert, onFermer, historique, chargeme
   if (!ouvert) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      onClick={e => { if (e.target === e.currentTarget) onFermer() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] min-h-[380px] flex flex-col">
-
-        {/* En-tête */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <div>
-            <h2 className="text-base font-bold text-gray-900">Extraction Lettrage</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Export interne ou verrouillage comptable par période</p>
-          </div>
-          <button onClick={onFermer}
-            className="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
-            <IcX size={15} />
-          </button>
-        </div>
+    // Troisième fenêtre du module Lettrage à rejoindre le socle, après
+    // Remises et Correction. Elle portait le même en-tête blanc et la même
+    // absence d'animation.
+    <ModalBase
+      titre="Extraction Lettrage"
+      sousTitre="Export interne ou verrouillage comptable par période"
+      onClose={onFermer}
+      largeur="max-w-4xl"
+      icon={<IcDownload size={15} />}
+    >
+      {/* min-h conservé : sans lui, la fenêtre se rétracte entre deux états de
+          l'aperçu et le contenu saute sous le curseur. */}
+      <div className="min-h-[380px] flex flex-col">
 
         {/* Onglets */}
         <div className="flex border-b border-gray-100 px-6">
@@ -212,6 +211,6 @@ export function ModalExtractionLettrage({ ouvert, onFermer, historique, chargeme
           />
         )}
       </div>
-    </div>
+    </ModalBase>
   )
 }

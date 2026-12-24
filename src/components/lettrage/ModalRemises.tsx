@@ -313,11 +313,24 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
                             </div>
                             <div className="flex items-center gap-4">
                               <span className="font-mono font-bold text-sm text-gray-800 tabular-nums">{fmt(total)}</span>
-                              <span className="text-gray-300 text-xs">{isOpen ? '▲' : '▶'}</span>
+                              <span className={`text-gray-300 flex-shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-90' : ''}`}>
+                              <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M8 5l11 7-11 7z" />
+                              </svg>
+                            </span>
                             </div>
                           </div>
+                          {/* MEME DEPLIAGE QUE LE COMPTE CLIENT. La hauteur
+                              se deroule par grid-template-rows : aucune hauteur
+                              n'est codee en dur, une ligne de plus ne demande
+                              aucun reglage. La cascade fait tomber les lignes
+                              l'une apres l'autre.
+
+                              RIEN NE JOUE A LA FERMETURE : le panneau est
+                              demonte, donc refermer reste instantane. */}
                           {isOpen && (
-                            <div className="border-t border-gray-200 bg-white">
+                            <div className="deplier">
+                            <div className="cascade-blocs border-t border-gray-200 bg-white">
                               <div className="grid grid-cols-[130px_1fr_100px] gap-2 px-4 py-2 bg-gray-50 border-b border-gray-100">
                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Référence</span>
                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Client / Libellé</span>
@@ -343,6 +356,7 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
                                   <IcX size={11} /> Annuler
                                 </button>
                               </div>
+                            </div>
                             </div>
                           )}
                         </div>
@@ -375,11 +389,16 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
                           </div>
                           <div className="flex items-center gap-4">
                             <span className="font-mono font-bold text-sm text-gray-600 tabular-nums">{fmt(total)}</span>
-                            <span className="text-gray-300 text-xs">{isOpen ? '▲' : '▶'}</span>
+                            <span className={`text-gray-300 flex-shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-90' : ''}`}>
+                              <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M8 5l11 7-11 7z" />
+                              </svg>
+                            </span>
                           </div>
                         </div>
                         {isOpen && (
-                          <div className="border-t border-gray-100 bg-white">
+                          <div className="deplier">
+                          <div className="cascade-blocs border-t border-gray-100 bg-white">
                             {remise.lignes.map(l => (
                               <div key={l.id} className="grid grid-cols-[130px_1fr_100px] gap-2 px-4 py-2 border-b border-gray-50 last:border-0">
                                 <RefLigne ligne={l} />
@@ -392,6 +411,7 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
                             <div className="flex justify-end px-4 py-3">
                               <span className="text-[10px] text-gray-400 italic">Remise encaissée — non modifiable</span>
                             </div>
+                          </div>
                           </div>
                         )}
                       </div>
