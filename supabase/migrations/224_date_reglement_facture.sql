@@ -99,9 +99,29 @@ $$;
 
 -- BEFORE et non AFTER : on modifie NEW, donc l'écriture se fait dans la même
 -- passe, sans second UPDATE qui relancerait le trigger.
+--
+-- 🔴 SUR UPDATE SEULEMENT, JAMAIS SUR INSERT, et ce n'est pas un détail.
+--
+-- Une première version portait `BEFORE INSERT OR UPDATE`. Elle aurait marqué
+-- CHAQUE FACTURE NEUVE comme réglée le jour de sa création. Deux raisons qui
+-- se cumulent :
+--
+--   • une facture naît souvent avec `reste_du` à NULL, et la colonne n'est
+--     remplie qu'ensuite par `trg_init_reste_du_facture`, qui la pose à
+--     `montant_ttc` ;
+--   • entre deux triggers BEFORE sur la même table, Postgres respecte
+--     l'ordre ALPHABÉTIQUE des noms. `tr_date_reglement` passe avant
+--     `trg_init_reste_du_facture` — il verrait donc le NULL, le lirait comme
+--     un zéro, et daterait le règlement d'une facture qui vient d'être émise.
+--
+-- Sur UPDATE seul, le problème disparaît et rien n'est perdu : les quatre
+-- chemins qui modifient `reste_du` — lettrage, remboursement, synchro
+-- Axonaut, import de factures — font tous un UPDATE qui cite la colonne, donc
+-- le trigger les voit tous. Une facture réellement née soldée reste à NULL,
+-- ce qui est le bon état : on ignore quand elle a été réglée.
 DROP TRIGGER IF EXISTS tr_date_reglement ON factures;
 CREATE TRIGGER tr_date_reglement
-  BEFORE INSERT OR UPDATE OF reste_du ON factures
+  BEFORE UPDATE OF reste_du ON factures
   FOR EACH ROW EXECUTE FUNCTION fn_date_reglement();
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -111,9 +131,12 @@ CREATE TRIGGER tr_date_reglement
 -- Pour les factures déjà soldées, la date est celle du DERNIER lettrage non
 -- annulé : c'est lui qui a fini de les éteindre.
 --
--- `UPDATE ... SET` déclenche le trigger ci-dessus, mais il ne touche pas à
--- `reste_du` — et le trigger n'écrase jamais une date déjà posée. Le
--- rattrapage est donc stable, et rejouable sans effet.
+-- CE RATTRAPAGE NE DÉCLENCHE PAS LE TRIGGER, et c'est voulu. `UPDATE OF
+-- reste_du` ne se déclenche que si la colonne figure dans le SET ; ici on
+-- n'écrit que `date_reglement`. La date du dernier lettrage est donc posée
+-- telle quelle, sans être remplacée par la date du jour.
+--
+-- Le `date_reglement IS NULL` final le rend rejouable sans effet.
 UPDATE factures f
 SET    date_reglement = l.dernier
 FROM  (SELECT numero_facture, organisation_id, max(date_lettrage) AS dernier
