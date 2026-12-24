@@ -6,9 +6,17 @@ interface Props {
   children: ReactNode
   largeur?: string
   icon?: ReactNode
+  /** Une ligne sous le titre, pour ce qu'un titre de trois mots ne dit pas :
+   *  « Pré-lettrage avant encaissement », par exemple. Elle n'est PAS le
+   *  titre en plus long — si elle répète le titre, c'est qu'elle est inutile. */
+  sousTitre?: string
+  /** Une pastille posée à droite du titre : un compte en attente, un état.
+   *  Elle vit dans l'en-tête navy, donc ses couleurs doivent tenir sur fond
+   *  sombre — les tons clairs de l'application y disparaissent. */
+  badge?: ReactNode
 }
 
-export function ModalBase({ titre, onClose, children, largeur = 'max-w-2xl', icon }: Props) {
+export function ModalBase({ titre, onClose, children, largeur = 'max-w-2xl', icon, sousTitre, badge }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -24,16 +32,25 @@ export function ModalBase({ titre, onClose, children, largeur = 'max-w-2xl', ico
           Rien ne joue a la fermeture : le composant est demonte. */}
       <div className="animate-voile absolute inset-0 bg-black/50" onClick={onClose} />
       <div className={`animate-fenetre-rebond relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full ${largeur} max-h-[90vh] flex flex-col`}>
-        <div className="flex items-center justify-between px-6 py-4 flex-shrink-0 rounded-t-2xl"
+        <div className="flex items-center justify-between gap-3 px-6 py-4 flex-shrink-0 rounded-t-2xl"
           style={{ background: '#0E1A2B' }}>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {icon && (
               <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(76,197,187,0.12)' }}>
                 <span className="text-ockham-teal">{icon}</span>
               </div>
             )}
-            <h2 className="text-sm font-bold text-white">{titre}</h2>
+            {/* Le sous-titre descend SOUS le titre et non à côté : à côté, il
+                se ferait tronquer le premier sur une fenêtre étroite, et
+                c'est lui qui porte le sens. */}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-sm font-bold text-white truncate">{titre}</h2>
+                {badge}
+              </div>
+              {sousTitre && <p className="text-[11px] text-slate-400 mt-0.5">{sousTitre}</p>}
+            </div>
           </div>
           <button
             onClick={onClose}

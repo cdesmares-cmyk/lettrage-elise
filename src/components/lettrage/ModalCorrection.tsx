@@ -23,6 +23,7 @@ import { useRemboursements } from '../../hooks/useRemboursements'
 import type { RemboursementLigneForm } from '../../hooks/useRemboursements'
 import toast from 'react-hot-toast'
 import type { InfoFacture } from '../../types/lettrage'
+import { ModalBase } from '../admin/ModalBase'
 
 interface RowFacture { reste_du: number; montant_ttc: number; code_client: string; nom_client: string | null; statut_paiement: string }
 
@@ -737,16 +738,21 @@ export function ModalCorrection() {
   if (!ouvert || minimise) return null
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-        {/* En-tête */}
-        <div className="flex items-start justify-between px-6 py-5 border-b border-gray-100 sticky top-0 bg-white z-10">
-          <h3 className="text-base font-bold text-gray-900">Corriger un lettrage</h3>
-          <button onClick={fermer} className="w-7 h-7 rounded-full border border-gray-200 bg-gray-50 hover:bg-red-50 hover:border-red-200 hover:text-red-500 text-gray-400 flex items-center justify-center transition-colors"><IcX size={13} /></button>
-        </div>
-
-        {/* Onglets */}
-        <div className="flex border-b border-gray-100 sticky top-[73px] bg-white z-10">
+    // Même socle que les dix autres fenêtres : en-tête navy, voile,
+    // ouverture en rebond, fermeture à Échap.
+    <ModalBase
+      titre="Corriger un lettrage"
+      onClose={fermer}
+      largeur="max-w-xl"
+      icon={<IcEdit size={15} />}
+    >
+      <div>
+        {/* LA BARRE D'ONGLETS COLLE EN HAUT DU CORPS, et non à 73 px.
+            L'ancien en-tête faisait partie du même conteneur défilant, d'où ce
+            décalage calculé à la main qui serait devenu faux au premier
+            changement de hauteur. Le socle sort l'en-tête du défilement :
+            `top-0` suffit, et reste juste quoi qu'il arrive au-dessus. */}
+        <div className="flex border-b border-gray-100 sticky top-0 bg-white z-10">
           <button
             onClick={() => setOnglet('correction')}
             className={`flex-1 py-3 text-sm font-semibold transition-colors ${onglet === 'correction' ? 'text-ockham-teal border-b-2 border-ockham-teal bg-ockham-teal-muted/30' : 'text-gray-400 hover:text-gray-600'}`}
@@ -771,6 +777,6 @@ export function ModalCorrection() {
         {onglet === 'remboursement' && <OngletRemboursement onFermer={fermer} onSuccess={declencherOnSuccess} />}
         {onglet === 'historique' && <OngletHistoriqueCorrections />}
       </div>
-    </div>
+    </ModalBase>
   )
 }

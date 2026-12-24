@@ -8,6 +8,7 @@ import type { Remise, RemiseFacture, LigneFormRemise, TypeRemise, ClasseLigneRem
 import type { InfoFacture } from '../../types/lettrage'
 import { NumeroPiece } from '../NumeroPiece'
 import { libelleDepuisCommentaire } from '../../lib/remises'
+import { ModalBase } from '../admin/ModalBase'
 
 interface Props {
   ouvert: boolean
@@ -200,8 +201,12 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
 
   if (pendingSupprimer && remisePendante) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden">
+      // La confirmation imbriquée garde son enveloppe propre — elle n'a ni
+      // titre long, ni badge, ni corps défilant — mais elle prend la même
+      // ouverture que les autres : le voile puis la fenêtre en rebond.
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="animate-voile absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setPendingSupprimer(null)} />
+        <div className="animate-fenetre-rebond relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
           <div className="px-6 py-4 flex items-center gap-3" style={{ background: '#0E1A2B' }}>
             <IcWarning size={15} className="text-ockham-teal flex-shrink-0" />
             <h2 className="text-sm font-bold text-white">Annuler cette remise ?</h2>
@@ -236,28 +241,28 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-      onClick={e => { if (e.target === e.currentTarget) onFermer() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col">
-
-        {/* En-tête */}
-        <div className="flex items-start justify-between px-7 py-5 border-b border-gray-100">
-          <div>
-            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <IcBuilding size={15} className="flex-shrink-0" /> Remises Chèque / LCR
-              {enAttente.length > 0 && (
-                <span className="text-[10px] font-semibold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
-                  {enAttente.length} en attente
-                </span>
-              )}
-            </h3>
-            <p className="text-xs text-gray-400 mt-0.5">Pré-lettrage avant encaissement — factures client ou compte d'attente 471</p>
-          </div>
-          <button onClick={onFermer}
-            className="w-7 h-7 rounded-full border border-gray-200 bg-gray-50 hover:bg-red-50 hover:border-red-200 hover:text-red-500 text-gray-400 flex items-center justify-center transition-colors">
-            <IcX size={13} />
-          </button>
-        </div>
+    // LE SOCLE PARTAGÉ PLUTÔT QU'UNE ENVELOPPE MAISON. Cette fenêtre se
+    // distinguait des dix autres par un en-tête blanc à liseré gris et par
+    // l'absence d'animation : deux écarts qui la faisaient paraître venue
+    // d'une autre application. Le socle apporte l'en-tête navy, le voile,
+    // l'ouverture en rebond et la fermeture à Échap — cette dernière
+    // n'existait pas ici.
+    <ModalBase
+      titre="Remises Chèque / LCR"
+      sousTitre="Pré-lettrage avant encaissement — factures client ou compte d'attente 471"
+      onClose={onFermer}
+      largeur="max-w-3xl"
+      icon={<IcBuilding size={15} />}
+      badge={enAttente.length > 0 ? (
+        // Ambre clair sur fond navy : l'ambre pâle de l'application s'y
+        // effacerait, celui-ci garde son contraste.
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0 whitespace-nowrap"
+          style={{ background: 'rgba(245,158,11,0.18)', color: '#FCD34D' }}>
+          {enAttente.length} en attente
+        </span>
+      ) : undefined}
+    >
+      <div className="flex flex-col">
 
         {/* ─── VUE LISTE ─── */}
         {vue === 'liste' && (
@@ -571,6 +576,6 @@ export function ModalRemises({ ouvert, onFermer, onSuccess }: Props) {
         )}
 
       </div>
-    </div>
+    </ModalBase>
   )
 }
