@@ -103,7 +103,7 @@ export function RecapCompteClient({ client, onRelancer }: Props) {
     setPayeesChargement(true)
     const { data, error } = await supabase
       .from('v_factures_avec_reste_du')
-      .select('numero_piece,code_client,nom_client,date_emission,date_echeance,montant_ht,montant_ttc,reste_du,statut_paiement,statut_facture,est_avoir')
+      .select('numero_piece,code_client,nom_client,date_emission,date_echeance,montant_ht,montant_ttc,reste_du,statut_paiement,statut_facture,est_avoir,date_reglement')
       .eq('code_client', client.code_dso)
       .gte('reste_du', -0.005)
       .lte('reste_du', 0.005)
