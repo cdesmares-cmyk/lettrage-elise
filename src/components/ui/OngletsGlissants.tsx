@@ -80,6 +80,16 @@ interface Props<T extends string> {
    *  chaque onglet, des largeurs differentes ne la genent plus du tout. C'est
    *  devenu un choix de mise en page, rien d'autre. */
   largeur?: 'egale' | 'contenu' | 'repartie'
+  /** « onde » dessine la vague ; « pilule » un simple fond arrondi qui
+   *  glisse. MEME MOTEUR DANS LES DEUX CAS — meme ressort, memes mesures,
+   *  meme encrage du libelle, meme clavier. Seule la forme tracee change, et
+   *  c'est volontaire : deux composants se seraient mis a deriver, et la
+   *  vague a coute assez cher pour ne pas etre reimplementee a moitie.
+   *
+   *  La pilule ne prend NI l'aplatissement a la vitesse, NI la traine, NI la
+   *  seconde onde : ces trois-la font la sensation d'eau. Une pilule qui
+   *  s'ecraserait en glissant serait une vague ratee, pas une pilule. */
+  forme?: 'onde' | 'pilule'
   className?: string
   /** Lu par les lecteurs d'ecran a la place d'un titre visible. */
   ariaLabel?: string
@@ -115,6 +125,7 @@ interface Ctx {
   /** Vrai tant que le premier rendu n'a pas eu lieu. A l'arrivee l'onde se
    *  pose sans animation : elle n'a pas de position precedente d'ou partir. */
   premier: boolean
+  pilule: boolean
 }
 
 interface Geometrie { p: number; fG: number; fD: number; yB: number; yT: number; h: number; hMax: number }
@@ -140,6 +151,28 @@ function geometrie(c: Ctx, v: number): Geometrie {
 function part(a: number, b: number, x: number): number {
   if (a === b) return 1
   return Math.max(0, Math.min(1, (b - x) / (b - a)))
+}
+
+/** Un fond arrondi, centre sur la position du ressort, large comme l'onglet
+ *  actif. Pas de flancs, pas d'aplatissement : il GLISSE, c'est tout.
+ *
+ *  Le rayon est plafonne a la demi-hauteur, sinon une piste basse donnerait
+ *  des arcs qui se croisent et une forme en sablier.
+ *
+ *  Il est trace en path plutot qu'en <rect> pour tenir dans le meme attribut
+ *  `d` que l'onde : une seule branche a l'affichage, aucun element a monter
+ *  ou demonter quand la forme change. */
+function tracerPilule(c: Ctx, x: number): string {
+  const demi = Math.max(8, (c.demis[c.index] ?? 40) - 1)
+  const h = Math.max(0, c.H)
+  const r = Math.min(8, h / 2, demi)
+  const g = x - demi, d = x + demi
+  const f = (v: number) => v.toFixed(2)
+  return `M ${f(g + r)} 0`
+    + ` L ${f(d - r)} 0 A ${f(r)} ${f(r)} 0 0 1 ${f(d)} ${f(r)}`
+    + ` L ${f(d)} ${f(h - r)} A ${f(r)} ${f(r)} 0 0 1 ${f(d - r)} ${f(h)}`
+    + ` L ${f(g + r)} ${f(h)} A ${f(r)} ${f(r)} 0 0 1 ${f(g)} ${f(h - r)}`
+    + ` L ${f(g)} ${f(r)} A ${f(r)} ${f(r)} 0 0 1 ${f(g + r)} 0 Z`
 }
 
 /** Un plateau encadre de deux flancs en cubique, ferme sur le bas de la piste.
@@ -181,6 +214,16 @@ function tracer(c: Ctx, x: number, v: number): string {
 /** Couverture de l'onde sous une abscisse : pleine sur le plateau, en cloche
  *  sur les flancs, et ecretee par le seuil pour ecarter les demi-teintes. */
 function encrage(c: Ctx, xTexte: number, x: number, v: number): number {
+  if (c.pilule) {
+    // Blanc sous la pilule, gris dehors, avec quatre pixels de fondu sur le
+    // bord. Une bascule franche ferait clignoter le libelle au passage du
+    // bord ; quatre pixels suffisent a l'adoucir sans qu'on voie un degrade.
+    const demi = Math.max(8, (c.demis[c.index] ?? 40) - 1)
+    const hors = Math.abs(xTexte - x) - (demi - 4)
+    if (hors <= 0) return 1
+    if (hors >= 8) return 0
+    return 1 - hors / 8
+  }
   const g = geometrie(c, v)
   if (g.hMax <= 0) return 0
   const dx = xTexte - x
@@ -197,8 +240,10 @@ function encrage(c: Ctx, xTexte: number, x: number, v: number): number {
 
 function peindre(c: Ctx) {
   if (c.L <= 0 || c.H <= 0 || c.index < 0) return
-  c.avant?.setAttribute('d', tracer(c, c.o1.x, c.o1.v))
-  c.arriere?.setAttribute('d', tracer(c, c.o2.x, c.o2.v))
+  c.avant?.setAttribute('d', c.pilule ? tracerPilule(c, c.o1.x) : tracer(c, c.o1.x, c.o1.v))
+  // La seconde onde n'existe qu'en mode onde : c'est elle qui donne le volume
+  // d'eau, et deux pilules superposees ne feraient qu'un bord sale.
+  c.arriere?.setAttribute('d', c.pilule ? '' : tracer(c, c.o2.x, c.o2.v))
   for (let j = 0; j < c.boutons.length; j++) {
     c.boutons[j]?.style.setProperty('--encrage', encrage(c, c.centres[j] ?? 0, c.o1.x, c.o1.v).toFixed(3))
   }
@@ -235,7 +280,7 @@ function poser(c: Ctx) {
 
 export function OngletsGlissants<T extends string>({
   options, valeur, onChange, taille = 'normale', largeur = 'egale',
-  className = '', ariaLabel,
+  forme = 'onde', className = '', ariaLabel,
 }: Props<T>) {
   const index = options.findIndex(o => o.val === valeur)
 
@@ -244,6 +289,7 @@ export function OngletsGlissants<T extends string>({
     L: 0, H: 0, centres: [], demis: [], contenus: [],
     o1: { x: 0, v: 0 }, o2: { x: 0, v: 0 },
     cible: 0, image: undefined, dernier: 0, index: 0, premier: true,
+    pilule: forme === 'pilule',
   })
 
   // Sans tableau de dependances : la mesure tourne apres chaque rendu, ce qui
@@ -264,6 +310,11 @@ export function OngletsGlissants<T extends string>({
     // rendu, police qui arrive, fenetre redimensionnee — ou la cible a bouge
     // sans qu'on ait rien clique.
     const changementDOnglet = !c.premier && c.index !== index
+    // La forme est relue ICI et non pendant le rendu : ecrire dans une ref
+    // pendant le rendu est interdit par React, et eslint le refuse. La valeur
+    // initiale est posee a la creation de la ref, donc la toute premiere
+    // peinture a deja la bonne.
+    c.pilule = forme === 'pilule'
     c.index = index
     // Le tableau de boutons est rempli par des rappels de ref, qui ne vident
     // rien quand la liste raccourcit. On le coupe a la bonne longueur, sinon

@@ -1,4 +1,5 @@
 import type { useDashboard, SeuilAnciennete } from '../../hooks/useDashboard'
+import { OngletsGlissants } from '../ui/OngletsGlissants'
 
 type Props = ReturnType<typeof useDashboard>
 
@@ -218,22 +219,30 @@ export function BlocKpis({
             {fmtEuro(montantSeuilMois)}
           </span>
           <span className="text-[11px] text-gray-400">Anciennes créances à traiter en priorité</span>
+          {/* ONGLET GLISSANT EN FORME DE PILULE — pas d'onde ici. La vague
+              convient à une barre qui commande un écran ; sur un réglage de
+              quelques pixels posé dans un coin de tuile, elle serait un
+              numéro de cirque. Même moteur, même ressort, forme sobre.
+
+              LE FOND RESTE TEAL alors que la tuile est rouge, et c'est la
+              même règle que pour les cartes de KPI : la couleur vit dans le
+              CHIFFRE, pas dans la structure. Le sélecteur est un contrôle, il
+              se comporte comme tous les autres contrôles de l'application —
+              un rouge ici le ferait passer pour une alerte alors qu'il ne dit
+              rien de la situation.
+
+              Les seuils sont des nombres, le composant veut des chaînes :
+              conversion dans les deux sens, c'est le seul coût. */}
           <div className="mt-auto pt-1">
-            <div className="inline-flex bg-gray-100 rounded-lg p-0.5 gap-0.5">
-              {SEUILS.map(s => (
-                <button
-                  key={s}
-                  onClick={() => setSeuilAnciennete(s)}
-                  className={`text-[11px] font-bold px-2 py-1 rounded-md transition-colors ${
-                    seuilAnciennete === s
-                      ? 'bg-white text-red-600 shadow-sm'
-                      : 'text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  +{s}m
-                </button>
-              ))}
-            </div>
+            <OngletsGlissants
+              valeur={String(seuilAnciennete)}
+              onChange={(v: string) => setSeuilAnciennete(Number(v) as SeuilAnciennete)}
+              taille="compacte"
+              largeur="contenu"
+              forme="pilule"
+              ariaLabel="Ancienneté minimale des impayés"
+              options={SEUILS.map(s => ({ val: String(s), label: `+${s}m` }))}
+            />
           </div>
         </div>
 
