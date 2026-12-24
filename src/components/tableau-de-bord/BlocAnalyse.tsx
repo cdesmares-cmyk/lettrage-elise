@@ -50,25 +50,46 @@ export function BlocAnalyse({
           restent globales : le DSO n'est pas découpable par portefeuille. */}
       {portefeuilles.length > 0 && (
         <div className="bg-white border border-gray-100 rounded-xl shadow-sm px-5 py-3 mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex items-center gap-2.5">
+          {/* CE N'EST PAS UN FILTRE DE PLUS, C'EST LE SUJET DE LA BANDE.
+              Il répond à « de qui regarde-t-on le portefeuille ? », et tout ce
+              qui suit sur la ligne en découle. Il se lit donc comme un TITRE
+              qui se change, pas comme un champ de formulaire.
+
+              Avant : une pilule bordée posée dans une carte elle-même bordée —
+              une boîte dans une boîte, que l'œil lit comme deux objets alors
+              qu'il n'y en a qu'un. Et sa bordure teal en faisait l'élément le
+              plus fort de la ligne, devant le montant, qui devrait dominer.
+
+              Maintenant : plus de bordure, le nom à la taille du bandeau, le
+              teal porté par le TEXTE. Le chevron et le fond au survol disent
+              que ça se change — c'est suffisant, et ça rattache le contrôle à
+              ce qu'il gouverne au lieu de flotter à côté. */}
+          <div className="flex items-baseline gap-2">
             <span className="text-[10px] font-bold uppercase tracking-[.1em] text-gray-400">Portefeuille</span>
-            <div className="relative">
+            <div className="relative group">
               <select
                 value={filtrePortefeuille}
                 onChange={e => setFiltrePortefeuille(e.target.value)}
                 aria-label="Choisir un portefeuille"
-                className={`text-xs font-semibold pl-3 pr-8 py-1.5 rounded-lg border appearance-none bg-white outline-none transition-colors cursor-pointer ${
-                  filtrePortefeuille
-                    ? 'border-ockham-teal text-ockham-teal'
-                    : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                title="Changer de portefeuille"
+                className={`text-sm font-bold pl-1.5 pr-6 py-0.5 -ml-1.5 rounded-md border border-transparent appearance-none bg-transparent outline-none cursor-pointer transition-colors hover:bg-gray-50 focus-visible:border-ockham-teal ${
+                  filtrePortefeuille ? 'text-ockham-teal' : 'text-gray-800'
                 }`}
               >
                 <option value="">Tout le portefeuille</option>
+                {/* Le compteur « — 271 » a disparu : il répétait mot pour mot
+                    les « 271 clients » affichés vingt pixels plus loin. Le
+                    champ `nb` reste utilisé — c'est lui qui ordonne la liste,
+                    les plus gros portefeuilles en tête. */}
                 {portefeuilles.map(p => (
-                  <option key={p.id} value={p.id}>{p.label} — {fmtNb(p.nb)}</option>
+                  <option key={p.id} value={p.id}>{p.label}</option>
                 ))}
               </select>
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none text-[10px]">▾</span>
+              <span className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 group-hover:text-gray-600 transition-colors">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
             </div>
           </div>
 
