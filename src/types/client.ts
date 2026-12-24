@@ -55,6 +55,15 @@ export interface FactureDetail {
   statut_facture: StatutFacture | null
   est_avoir: boolean
   axonaut_pdf_url?: string | null
+  /** Jour où le reste dû a atteint zéro — migration 224.
+   *
+   *  FACULTATIF À DESSEIN. La colonne peut être absente d'une requête, et la
+   *  migration peut ne pas encore être passée : l'écran doit tenir dans les
+   *  deux cas. `null` a un sens propre et différent de « pas encore
+   *  chargé » : la pièce est soldée mais on ignore QUAND, parce qu'elle a été
+   *  réglée hors Ockham. On n'affiche alors aucun âge plutôt qu'un nombre
+   *  inventé. */
+  date_reglement?: string | null
 }
 
 export interface CommentaireFacture {

@@ -4,21 +4,9 @@ import { useAppData } from '../../contexts/AppDataContext'
 import { supabase } from '../../lib/supabase'
 import { NumeroPiece } from '../NumeroPiece'
 import type { CompteClient, FactureDetail } from '../../types/client'
+import { agePiece, badgeAge } from '../../lib/agePiece'
 
 const _fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const _today = new Date()
-
-function anciennete(iso: string | null): number {
-  if (!iso) return 0
-  return Math.floor((_today.getTime() - new Date(iso).getTime()) / 86_400_000)
-}
-
-function badgeAnc(j: number) {
-  if (j <= 60) return 'bg-gray-100 text-gray-500'
-  if (j <= 90) return 'bg-amber-100 text-amber-700'
-  return 'bg-red-100 text-red-700'
-}
-
 function estCompte(f: FactureDetail) { return f.numero_piece.startsWith('411_') }
 function estAvoir(f: FactureDetail)  { return f.est_avoir || f.montant_ttc < 0 }
 function estPayee(f: FactureDetail)  { return !estCompte(f) && !estAvoir(f) && Math.abs(f.reste_du) <= 0.005 }
@@ -36,7 +24,7 @@ function BadgeLigne({ f }: { f: FactureDetail }) {
 }
 
 function LigneFac({ f, opaque = false }: { f: FactureDetail; opaque?: boolean }) {
-  const anc = anciennete(f.date_emission)
+  const age = agePiece(f)
   const estSolde = Math.abs(f.reste_du) <= 0.005
   const estNegatif = f.reste_du < -0.005
   const resteCls = estSolde
@@ -64,9 +52,10 @@ function LigneFac({ f, opaque = false }: { f: FactureDetail; opaque?: boolean })
       <span className="text-[11px] text-gray-400 text-right tabular-nums">{_fmt.format(f.montant_ttc)} €</span>
       <span className={`text-[11px] text-right tabular-nums ${resteCls}`}>{_fmt.format(f.reste_du)} €</span>
       <div className="text-center">
-        {f.date_emission
-          ? <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${badgeAnc(anc)}`}>{anc}j</span>
-          : <span className="text-gray-300">—</span>
+        {age.jours === null
+          ? <span className="text-gray-300">—</span>
+          : <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${badgeAge(age)}`}
+              title={age.fige ? 'Delai de reglement, fige au paiement' : undefined}>{age.jours}j</span>
         }
       </div>
     </div>
@@ -114,7 +103,7 @@ export function RecapCompteClient({ client, onRelancer }: Props) {
     setPayeesChargement(true)
     const { data, error } = await supabase
       .from('v_factures_avec_reste_du')
-      .select('numero_piece,code_client,nom_client,date_emission,date_echeance,montant_ht,montant_ttc,reste_du,statut_paiement,statut_facture,est_avoir')
+      .select('numero_piece,code_client,nom_client,date_emission,date_echeance,montant_ht,montant_ttc,reste_du,statut_paiement,statut_facture,est_avoir,date_reglement')
       .eq('code_client', client.code_dso)
       .gte('reste_du', -0.005)
       .lte('reste_du', 0.005)

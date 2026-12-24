@@ -4,6 +4,7 @@ import type { FactureDetail, StatutFacture, CommentaireFacture, StatutJuridique 
 import { useRole } from '../../contexts/RoleContext'
 import { IcFileText, IcInfo } from '../Icones'
 import { BadgeStatutFacture, OptionsStatutFacture } from '../BadgeStatutFacture'
+import { agePiece, badgeAge } from '../../lib/agePiece'
 import { CodeClient } from '../ui/CodeClient'
 import { STATUTS_FACTURE, libelleStatut } from '../../lib/statutsFacture'
 import { SEUIL_RERELANCE_JOURS } from '../../lib/relanceGardeFou'
@@ -41,18 +42,7 @@ interface Props {
 }
 
 const _fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const _today = new Date()
-
 function fmt(n: number) { return _fmt.format(n) + ' €' }
-function anciennete(iso: string | null): number {
-  if (!iso) return 0
-  return Math.floor((_today.getTime() - new Date(iso).getTime()) / 86_400_000)
-}
-function badgeAnc(j: number) {
-  if (j <= 60) return 'bg-gray-100 text-gray-500'
-  if (j <= 90) return 'bg-amber-100 text-amber-700'
-  return 'bg-red-100 text-red-700'
-}
 
 // Les icônes de statut vivent dans Icones.tsx, via BadgeStatutFacture. Elles
 // étaient définies ici avec les mêmes tracés que les alertes BODACC ci-dessous
@@ -389,10 +379,18 @@ export function LignesFactures({ factures, chargement, onStatutChange, onStatuts
                   <span className={restantCls}>{fmt(f.reste_du)}</span>
                 </td>
                 <td className="px-3 py-2 text-center">
-                  {f.date_emission
-                    ? <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${badgeAnc(anciennete(f.date_emission))}`}>{anciennete(f.date_emission)}j</span>
-                    : <span className="text-gray-300">—</span>
-                  }
+                  {(() => {
+                    const a = agePiece(f)
+                    if (a.jours === null) return <span className="text-gray-300">—</span>
+                    return (
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded ${badgeAge(a)}`}
+                        title={a.fige ? 'Delai de reglement, fige au paiement' : 'Jours depuis l\'emission'}
+                      >
+                        {a.jours}j
+                      </span>
+                    )
+                  })()}
                 </td>
                 <td className="px-3 py-2">
                   <BadgeStatutFacture statut={f.statut_facture} estSolde={estSolde} onClick={e => handleStatutClick(e, f.numero_piece)} />
