@@ -143,9 +143,28 @@ export function PanneauLettrage(props: Props) {
 
   // ── Formulaire de lettrage ──
   return (
-    <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden sticky top-20">
+    // LE PANNEAU NE DEPASSE PLUS JAMAIS LA FENETRE.
+    //
+    // `sticky` ne colle que tant que l'element est PLUS COURT que la fenetre.
+    // Des qu'il depasse — ce qui arrive des deux ou trois factures — le
+    // navigateur n'a plus de marge et le laisse defiler avec la page : il
+    // fallait faire defiler toute la liste de gauche pour atteindre
+    // « Valider », et le panneau sortait de l'ecran en chemin.
+    //
+    // TROIS PARTIES, ET UNE SEULE DEFILE. L'en-tete dit SUR QUOI on travaille,
+    // le pied dit OU ON EN EST — disponible, attribue, restant — et le milieu
+    // est une liste qui peut grandir. Seul le milieu a une raison de defiler.
+    //
+    // LE PIED DOIT RESTER SOUS LES YEUX, et c'est l'argument qui a ecarte une
+    // barre d'action flottante : on valide une imputation comptable, et le
+    // « Restant 0,00 € » n'est pas une decoration, c'est le controle qui
+    // autorise le geste.
+    //
+    // 6rem = la barre du haut plus la respiration. `max-h` et non `h` : avec
+    // deux lignes, le panneau reste court.
+    <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)] flex flex-col">
       {/* En-tête — crédit sélectionné */}
-      <div className="px-5 py-4 border-b border-gray-100" style={{ background: 'linear-gradient(135deg, #ECFDFB 0%, #fff 60%)' }}>
+      <div className="flex-shrink-0 px-5 py-4 border-b border-gray-100" style={{ background: 'linear-gradient(135deg, #ECFDFB 0%, #fff 60%)' }}>
         <p className="text-[10px] font-bold text-ockham-teal uppercase tracking-widest mb-2">Crédit sélectionné</p>
         <p className="text-2xl font-extrabold tabular-nums text-ockham-teal leading-none">{fmt(creditDisponible)}</p>
         <p className="text-sm font-semibold text-gray-800 truncate mt-2">{ligneActive.libelle}</p>
@@ -157,6 +176,13 @@ export function PanneauLettrage(props: Props) {
           <p className="text-xs text-gray-400 mt-0.5 italic">{ligneActive.infos_complementaires}</p>
         )}
       </div>
+
+      {/* LE CORPS, ET LUI SEUL, DEFILE.
+          `min-h-0` est indispensable : dans une colonne flex, un enfant refuse
+          par defaut de descendre sous la hauteur de son contenu, et le
+          `overflow-y-auto` ne servirait a rien — le panneau redeborderait
+          exactement comme avant. */}
+      <div className="flex-1 min-h-0 overflow-y-auto">
 
       {/* Attributions précédentes — visible pour les partiellement lettrés */}
       {lettragesExistants.length > 0 && (
@@ -477,6 +503,13 @@ export function PanneauLettrage(props: Props) {
         )}
       </div>
 
+      </div>
+
+      {/* LE PIED RESTE EN PLACE. Le filet du haut marque la frontiere avec la
+          zone qui defile — sans lui, on ne sait pas si les totaux font partie
+          de la liste ou s'ils l'arretent. */}
+      <div className="flex-shrink-0 border-t border-gray-100 pt-3">
+
       {/* Avertissement multi-client */}
       {warningMultiClient && (
         <div className="mx-5 mb-3 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
@@ -539,6 +572,8 @@ export function PanneauLettrage(props: Props) {
         >
           <IcSearch size={13} className="flex-shrink-0" /> Recherche
         </button>
+      </div>
+
       </div>
 
     </div>
