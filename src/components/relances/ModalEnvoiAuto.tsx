@@ -9,9 +9,18 @@
 // colonnes agissent sur la FACTURE, indexées par numero_piece, pas sur la
 // relance. Elles n'ont aucune raison d'être absentes d'un envoi automatique.
 //
-// Ce que ce modal n'a pas : la note de suivi et le bouton Archiver. Ces
-// deux-là écrivent sur une ligne de la table relances, qu'un envoi du robot
-// ne possède pas. Les afficher reviendrait à proposer un bouton qui échoue.
+// LA NOTE DE SUIVI EST ARRIVÉE LE 26/12/2026, et le commentaire qui disait
+// qu'elle était impossible ici a vécu. L'argument tenait tant que la note
+// n'avait nulle part où aller : elle écrivait sur une ligne de la table
+// relances, qu'un envoi du robot ne possède pas. La migration 227 lui donne
+// sa propre table, indexée sur la clé d'envoi.
+//
+// Ce qui l'a rendue nécessaire : depuis que le bouton « Répondre » renvoie au
+// responsable relance du compte, les réponses aux mails du robot arrivent
+// chez une personne identifiée, qui doit pouvoir les consigner.
+//
+// LE BOUTON ARCHIVER, LUI, RESTE ABSENT. Masquer une ligne du journal du
+// robot réécrirait l'historique d'envoi, et c'est la seule trace qu'on ait.
 import { useState, useEffect, Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -24,7 +33,17 @@ import type { CommentaireFacture, StatutFacture } from '../../types/client'
 import { BadgeStatutFacture } from '../BadgeStatutFacture'
 import { NumeroPiece } from '../NumeroPiece'
 import { CodeClient } from '../ui/CodeClient'
+import { CommentairesFil } from '../commentaires/CommentairesFil'
 import { STATUTS_FACTURE } from '../../lib/statutsFacture'
+
+const IcEquipe = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4CC5BB" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+    <circle cx="9" cy="7" r="4"/>
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+  </svg>
+)
 
 interface SauvegarderComData {
   numero_piece: string
@@ -41,6 +60,12 @@ interface Props {
   commentaires: Map<string, CommentaireFacture>
   onSauvegarderCommentaire: (data: SauvegarderComData) => Promise<boolean>
   onFermer: () => void
+  /** Note de suivi de CET envoi, migration 227. */
+  note?: string | null
+  /** Omis = pas de bloc note. Garde le modal utilisable depuis un ecran qui
+   *  n'a pas branche le stockage, plutot que d'afficher un champ qui perd ce
+   *  qu'on y ecrit. */
+  onSauvegarderNote?: (cle: string, codeClient: string, note: string) => Promise<boolean>
 }
 
 interface FactureLigne {
@@ -66,7 +91,7 @@ const STATUTS: { val: StatutFacture | null; label: string }[] = [
   { val: null, label: 'Retirer le statut' },
 ]
 
-export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCommentaire, onFermer }: Props) {
+export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCommentaire, onFermer, note, onSauvegarderNote }: Props) {
   const { mettreAJourStatutLocal } = useAppData()
   const { utilisateur } = useAuth()
   const navigate = useNavigate()
@@ -78,6 +103,18 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
   const [comOuvertes, setComOuvertes] = useState<Set<string>>(new Set())
   const [textes, setTextes] = useState<Map<string, string>>(new Map())
   const [popupStatut, setPopupStatut] = useState<string | null>(null)
+  const [onglet, setOnglet] = useState<'factures' | 'commentaires'>('factures')
+  const [noteSaving, setNoteSaving] = useState(false)
+  // LE BROUILLON NE COPIE PAS LA NOTE, IL LA MASQUE.
+  //
+  // Un effet qui ferait `setNoteTexte(note)` a l'ouverture serait un setState
+  // synchrone dans un effet, et surtout il ecraserait la saisie en cours si
+  // la note arrivait apres coup — elle est chargee en asynchrone. Ici, tant
+  // que personne n'a tape, c'est la note enregistree qui s'affiche, meme si
+  // elle arrive une seconde plus tard. Le remontage par `key` sur la cle
+  // d'envoi remet le brouillon a null d'un envoi a l'autre.
+  const [brouillon, setBrouillon] = useState<string | null>(null)
+  const noteTexte = brouillon ?? note ?? ''
 
   const cle = envoi?.cle ?? null
 
@@ -167,7 +204,70 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        {/* Note de suivi — même bloc, même place que dans le modal manuel. */}
+        {onSauvegarderNote && (
+          <div className="px-6 py-4 border-b border-gray-100 flex-shrink-0 flex flex-col gap-2">
+            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Note de suivi</p>
+            <textarea
+              value={noteTexte}
+              onChange={e => setBrouillon(e.target.value)}
+              placeholder="Saisir une note de suivi…"
+              rows={3}
+              className="w-full text-xs text-gray-700 bg-white border border-gray-200 focus:border-ockham-teal/50 rounded-xl px-3 py-2.5 outline-none resize-none placeholder-gray-300 transition-colors"
+            />
+            <div className="flex justify-end">
+              <button
+                disabled={noteSaving}
+                onClick={async () => {
+                  setNoteSaving(true)
+                  const ok = await onSauvegarderNote(envoi.cle, envoi.code_client, noteTexte)
+                  setNoteSaving(false)
+                  // Le succes n'est annonce que s'il a eu lieu : l'echec a
+                  // deja son propre message, pose par le hook.
+                  if (ok) toast.success('Note enregistrée')
+                }}
+                className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-ockham-teal text-white hover:bg-ockham-teal-dark disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {noteSaving ? '…' : '✓ Enregistrer'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toggle Factures / Commentaires équipe — identique au modal manuel.
+            Le fil s'indexe sur la CLE D'ENVOI : `commentaires.contexte_id`
+            est un TEXT sans cle etrangere, et un identifiant Resend ne peut
+            pas entrer en collision avec l'UUID d'une relance manuelle. */}
+        <div className="px-6 py-2 border-b border-gray-100 flex-shrink-0 flex items-center gap-1">
+          <button
+            onClick={() => setOnglet('factures')}
+            className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              onglet === 'factures'
+                ? 'bg-ockham-navy text-white border-ockham-navy'
+                : 'text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600'
+            }`}
+          >
+            Factures
+          </button>
+          <button
+            onClick={() => setOnglet('commentaires')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              onglet === 'commentaires'
+                ? 'bg-ockham-navy text-white border-ockham-navy'
+                : 'text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600'
+            }`}
+          >
+            <IcEquipe /> Commentaires équipe
+          </button>
+        </div>
+
+        {/* `hidden` plutot qu'un demontage : le fil garde son brouillon et sa
+            position de defilement quand on repasse par l'onglet Factures. */}
+        <div className={`flex-1 overflow-hidden flex flex-col${onglet !== 'commentaires' ? ' hidden' : ''}`}>
+          <CommentairesFil contexte="relance" contexteId={envoi.cle} />
+        </div>
+
+        <div className={`flex-1 min-h-0 overflow-y-auto${onglet !== 'factures' ? ' hidden' : ''}`}>
 
           <div className="px-6 pt-4">
             <p className="text-[11px] font-bold text-ockham-navy/60 uppercase tracking-wider mb-2">Destinataires</p>
@@ -349,8 +449,8 @@ export function ModalEnvoiAuto({ envoi, nomClient, commentaires, onSauvegarderCo
 
         <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between flex-shrink-0">
           <p className="text-[10px] text-gray-400 max-w-md leading-snug">
-            Pas de note de suivi ni d'archivage : un envoi automatique n'est pas une ligne
-            de la table des relances, il n'a rien sur quoi écrire.
+            Pas d'archivage : le journal du robot est la seule trace de ce qui est parti,
+            en masquer une ligne réécrirait l'historique d'envoi.
           </p>
           <button onClick={onFermer}
                   className="text-sm font-medium text-gray-500 border border-gray-200 hover:border-gray-300 px-5 py-2 rounded-lg transition-colors">

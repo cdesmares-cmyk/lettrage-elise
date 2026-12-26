@@ -49,11 +49,7 @@ interface Props {
   relance: Relance | null
   onFermer: () => void
   onMajStatut: (id: string, statut: StatutRelance, dateRappel?: string) => Promise<boolean>
-  /** Absent = pas de bouton Archiver. C'est le cas d'une relance
-   *  automatique : on ouvre son envoi pour le lire et le commenter, mais
-   *  « archiver » n'y veut rien dire — le robot n'a pas de corbeille, et
-   *  masquer une ligne de son journal reecrirait l'historique d'envoi. */
-  onArchiver?: (id: string) => Promise<boolean>
+  onArchiver: (id: string) => Promise<boolean>
   onSauvegarderNote: (id: string, note: string) => Promise<boolean>
   commentaires: Map<string, CommentaireFacture>
   onSauvegarderCommentaire: (data: SauvegarderComData) => Promise<boolean>
@@ -541,20 +537,16 @@ export function ModalDetailRelance({ relance, onFermer, onArchiver, onSauvegarde
 
           {/* Pied de page */}
           <div className="px-6 py-3 border-t border-gray-100 bg-gray-50/60 flex items-center justify-between flex-shrink-0">
-            {/* Le <span> vide tient la place quand il n'y a pas d'archivage :
-                sans lui, `justify-between` recollerait « Fermer » a gauche. */}
-            {onArchiver ? (
-              <button
-                disabled={statutSaving}
-                onClick={async () => { setStatutSaving(true); await onArchiver(relance.id); setStatutSaving(false); onFermer() }}
-                className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-400 border border-gray-200 bg-white hover:border-red-300 hover:text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>
-                </svg>
-                Archiver
-              </button>
-            ) : <span />}
+            <button
+              disabled={statutSaving}
+              onClick={async () => { setStatutSaving(true); await onArchiver(relance.id); setStatutSaving(false); onFermer() }}
+              className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-400 border border-gray-200 bg-white hover:border-red-300 hover:text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>
+              </svg>
+              Archiver
+            </button>
             <button
               onClick={onFermer}
               className="text-[11px] font-semibold text-ockham-navy border border-ockham-navy/20 bg-white hover:bg-ockham-navy hover:text-white px-4 py-1.5 rounded-lg transition-colors cursor-pointer"

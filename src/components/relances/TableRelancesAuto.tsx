@@ -13,6 +13,19 @@ import type { CommentaireFacture } from '../../types/client'
 import { ModalEnvoiAuto } from './ModalEnvoiAuto'
 import { Pagination } from '../Pagination'
 import { CodeClient } from '../ui/CodeClient'
+import { useNotesRelancesAuto } from '../../hooks/useNotesRelancesAuto'
+
+/** Cet envoi porte une note de suivi. Meme bulle que la frise du compte
+ *  client, pour qu'on reconnaisse le signe d'un ecran a l'autre. */
+function PastilleNote() {
+  return (
+    <span title="Note de suivi" className="inline-flex align-middle ml-1.5 text-gray-400">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    </span>
+  )
+}
 
 /** Le niveau du scenario qu'a choisi le robot. Trois tons parce qu'un N3
  *  n'est pas un N1 : c'est le dernier avant mise en demeure, et il doit sauter
@@ -80,6 +93,8 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
   const niveauDe = (id: string | null) => (id ? niveauxScenario.get(id) ?? null : null)
   const [page, setPage] = useState(0)
   const [ouvert, setOuvert] = useState<EnvoiAuto | null>(null)
+  // Sans code client : cet onglet liste les envois de tous les clients.
+  const { notes, sauvegarder: sauvegarderNote } = useNotesRelancesAuto()
 
   const filtres = useMemo(() => {
     const q = recherche.trim().toLowerCase()
@@ -155,7 +170,10 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
                   {fmtEnvoi(e.envoye_le)}
                 </span>
               </td>
-              <td className={TD}><BadgeStatut statut={e.statut} /></td>
+              <td className={TD}>
+                <BadgeStatut statut={e.statut} />
+                {notes.has(e.cle) && <PastilleNote />}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -170,11 +188,14 @@ export function TableRelancesAuto({ envois, chargement, recherche = '', commenta
       <Pagination page={page} total={nbPages} onChange={setPage} />
 
       <ModalEnvoiAuto
+        key={ouvert?.cle ?? "vide"}
         envoi={ouvert}
         nomClient={ouvert ? (clientsMap.get(ouvert.code_client) ?? ouvert.code_client) : ""}
         commentaires={commentaires}
         onSauvegarderCommentaire={onSauvegarderCommentaire}
         onFermer={() => setOuvert(null)}
+        note={ouvert ? notes.get(ouvert.cle) ?? null : null}
+        onSauvegarderNote={sauvegarderNote}
       />
     </>
   )
