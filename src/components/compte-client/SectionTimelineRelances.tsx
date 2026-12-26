@@ -20,6 +20,20 @@ interface LogAuto {
   contact_email: string | null
   montant_total: number | null
   resend_id: string | null
+  /** UNE LIGNE PAR FACTURE. Le robot ecrit une ligne de log par piece
+   *  relancee, toutes porteuses du meme resend_id : c'est en les regroupant
+   *  qu'on retrouve le mail qui est parti. */
+  numero_facture: string | null
+}
+
+/** Contact du client, pour mettre un nom sur l'adresse que le robot a
+ *  utilisee — le log ne garde que l'email. */
+interface ContactClient {
+  id: string
+  nom: string
+  prenom: string | null
+  email: string
+  role_contact: string | null
 }
 
 /** Un echange qui a eu lieu hors d'Ockham : un appel, ou un mail parti
@@ -252,6 +266,11 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
   const [chargement, setChargement] = useState(true)
   const [tout, setTout]           = useState(false)
   const [ouvert, setOuvert]       = useState<Relance | null>(null)
+  // Cle de l'envoi automatique ouvert, null si c'est une relance manuelle.
+  // Elle dit a quoi brancher la note et s'il faut proposer l'archivage.
+  const [cleAuto, setCleAuto]     = useState<string | null>(null)
+  const [notesAuto, setNotesAuto] = useState<Map<string, string>>(new Map())
+  const [contactsClient, setContactsClient] = useState<ContactClient[]>([])
 
   useEffect(() => {
     let actif = true
@@ -267,7 +286,7 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
         .limit(50),
       supabase
         .from('relances_auto_log')
-        .select('id,envoye_le,statut,contact_email,montant_total,resend_id')
+        .select('id,envoye_le,statut,contact_email,montant_total,resend_id,numero_facture')
         .eq('code_client', codeClient)
         .order('envoye_le', { ascending: false })
         .limit(100),
@@ -281,11 +300,30 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
         .order('echange_le', { ascending: false })
         .limit(50),
       supabase.from('utilisateurs').select('id,initiales'),
-    ]).then(([{ data: r }, { data: a }, { data: e }, { data: u }]) => {
+      // Notes de suivi des envois du robot, migration 227. Toutes celles du
+      // client d'un coup : la frise les affiche en pastille, donc il les faut
+      // avant le premier rendu, pas au moment du clic.
+      supabase
+        .from('notes_relances_auto')
+        .select('cle_envoi,note')
+        .eq('code_client', codeClient),
+      // Le log ne garde que l'adresse. Sans ca, le modal d'une relance auto
+      // afficherait une ligne de destinataire sans nom ni role.
+      supabase
+        .from('contacts_client')
+        .select('id,nom,prenom,email,role_contact')
+        .eq('code_client', codeClient),
+    ]).then(([{ data: r }, { data: a }, { data: e }, { data: u }, { data: n }, { data: ct }]) => {
       if (!actif) return
       setRelances((r ?? []) as Relance[])
       setLogsAuto((a ?? []) as LogAuto[])
       setEchanges((e ?? []) as Echange[])
+      const notes = new Map<string, string>()
+      for (const row of (n ?? []) as { cle_envoi: string; note: string | null }[]) {
+        if (row.note?.trim()) notes.set(row.cle_envoi, row.note)
+      }
+      setNotesAuto(notes)
+      setContactsClient((ct ?? []) as ContactClient[])
       const map = new Map<string, string>()
       for (const usr of (u ?? []) as { id: string; initiales: string | null }[]) {
         if (usr.initiales) map.set(usr.id, usr.initiales)
@@ -361,6 +399,98 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
     setRelances(prev => prev.map(r => r.id === id ? { ...r, note } : r))
     const { error } = await supabase.from('relances').update({ note } as never).eq('id', id)
     return !error
+  }
+
+  // ── Relances automatiques ────────────────────────────────────────────────
+  //
+  // UNE RELANCE AUTO N'EST PAS UNE LIGNE DE TABLE, C'EST UN GROUPE DE LIGNES.
+  // Le robot ecrit un enregistrement par facture relancee ; le mail qui est
+  // parti, lui, est l'ensemble de celles qui partagent un resend_id. On
+  // reconstitue donc l'objet Relance que le modal attend, plutot que de
+  // dupliquer le modal pour une seconde source.
+  //
+  // Ce qui est reellement du robot et ne se faufile pas : operateur_id vide
+  // (personne ne l'a envoyee), points a zero (la gamification ne recompense
+  // pas une machine), et pas d'archivage — voir le modal.
+  function ouvrirAuto(groupe: LogAuto[], cle: string) {
+    const facturesIds = [...new Set(
+      groupe.map(l => l.numero_facture).filter((v): v is string => !!v)
+    )]
+    const emails = [...new Set(
+      groupe.map(l => l.contact_email).filter((v): v is string => !!v)
+    )]
+    const synthese: Relance = {
+      // L'id EST la cle d'envoi, et c'est ce qui fait marcher le fil de
+      // commentaires d'equipe sans rien ajouter : `commentaires.contexte_id`
+      // est un TEXT sans cle etrangere. Aucun risque de collision avec une
+      // relance manuelle, dont l'id est un UUID quand celui-ci est un
+      // identifiant Resend.
+      id:                cle,
+      code_client:       codeClient,
+      operateur_id:      '',
+      contacts_ids:      [],
+      contacts_snapshot: emails.map(email => {
+        const c = contactsClient.find(x => (x.email ?? '').toLowerCase() === email.toLowerCase())
+        // Contact supprime depuis l'envoi : on garde l'adresse, qui est ce
+        // que le robot a reellement utilise, et le nom reste vide.
+        return {
+          id:           c?.id ?? email,
+          nom:          c?.nom ?? '',
+          prenom:       c?.prenom ?? null,
+          email,
+          role_contact: c?.role_contact ?? null,
+        }
+      }),
+      factures_ids:       facturesIds,
+      factures_snapshot:  null,
+      objet:              '',
+      statut:             'envoyee',
+      type:               'externe',
+      points_attribues:   0,
+      cree_le:            groupe[0].envoye_le,
+      envoyee_le:         groupe[0].envoye_le,
+      mis_a_jour_le:      groupe[0].envoye_le,
+      archivee:           false,
+      note:               notesAuto.get(cle) ?? null,
+      note_operateur:     null,
+      note_archivee_le:   null,
+      date_rappel:        null,
+      solde_snapshot:     groupe[0].montant_total ?? 0,
+      payee_detectee_le:  null,
+    }
+    setCleAuto(cle)
+    setOuvert(synthese)
+  }
+
+  async function sauvegarderNoteAuto(cle: string, note: string): Promise<boolean> {
+    const payload = {
+      organisation_id: profil?.organisation_id,
+      cle_envoi:       cle,
+      code_client:     codeClient,
+      note,
+      operateur_id:    utilisateur?.id ?? null,
+      mis_a_jour_le:   new Date().toISOString(),
+    }
+    const { error } = await supabase
+      .from('notes_relances_auto')
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .upsert(payload as any, { onConflict: 'organisation_id,cle_envoi' })
+    if (error) {
+      // Le modal annonce « Note enregistree » des que l'appel rend la main :
+      // sans ce toast, une ecriture refusee passerait pour un succes.
+      toast.error(`Note non enregistrée : ${error.message}`)
+      return false
+    }
+    setNotesAuto(prev => {
+      const n = new Map(prev)
+      // Une note vidée retire la pastille : la frise doit dire ce qu'elle
+      // montre, pas garder une bulle devant un texte effacé.
+      if (note.trim()) n.set(cle, note)
+      else n.delete(cle)
+      return n
+    })
+    setOuvert(prev => prev?.id === cle ? { ...prev, note } : prev)
+    return true
   }
 
   async function onSauvegarderCommentaire(data: SauvegarderComData): Promise<boolean> {
@@ -480,7 +610,7 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
             return (
               <button
                 key={r.id}
-                onClick={() => setOuvert(r)}
+                onClick={() => { setCleAuto(null); setOuvert(r) }}
                 className={`w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors group cursor-pointer ${cadre}`}
               >
                 <span className={`text-[11px] font-medium w-[52px] flex-shrink-0 tabular-nums ${
@@ -532,18 +662,24 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
             )
           }
 
-          // Capsule auto (non cliquable, pas de modal)
+          // Capsule auto — cliquable comme une manuelle depuis le 26/12/2026.
+          // Elle ouvre le MEME modal : les pieces relancees, le contact que le
+          // robot a utilise, et une note de suivi pour consigner la reponse du
+          // client, qui revient desormais chez le responsable relance.
           const g     = entree.groupe
           const date  = fmt(entree.date)
           const bounce = g.some(l => l.statut === 'bounce')
+          // La meme cle que le regroupement plus haut, et que la migration 227.
+          const cle   = g[0].resend_id ?? g[0].id
 
           return (
-            <div
+            <button
               key={`auto-${entree.date}-${idx}`}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg border ${
+              onClick={() => ouvrirAuto(g, cle)}
+              className={`w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors group cursor-pointer ${
                 isPremiere
-                  ? 'border-ockham-teal/40 bg-ockham-teal-muted/50'
-                  : 'border-gray-100 bg-gray-50/60'
+                  ? 'border-ockham-teal/40 bg-ockham-teal-muted/50 hover:bg-ockham-teal-muted'
+                  : 'border-gray-100 bg-gray-50/60 hover:border-gray-300 hover:bg-gray-50'
               }`}
             >
               <span className={`text-[11px] font-medium w-[52px] flex-shrink-0 tabular-nums ${isPremiere ? 'text-ockham-teal-dark' : 'text-gray-500'}`}>
@@ -555,9 +691,17 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
               <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border flex-shrink-0 ${
                 bounce ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-violet-50 text-violet-500 border-violet-200'
               }`}>Auto</span>
+              {notesAuto.has(cle) && <PastilleTexte titre="Note de suivi" />}
               <span className="w-5 flex-shrink-0" />
-              <span className="w-3 flex-shrink-0" />
-            </div>
+              <svg
+                className={`w-3 h-3 flex-shrink-0 transition-colors ${
+                  isPremiere ? 'text-ockham-teal/60 group-hover:text-ockham-teal' : 'text-gray-300 group-hover:text-gray-400'
+                }`}
+                viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+              >
+                <path d="M4.5 2.5l4 3.5-4 3.5" />
+              </svg>
+            </button>
           )
         })}
 
@@ -573,10 +717,12 @@ export function SectionTimelineRelances({ codeClient, rafraichir = 0, onEchangeS
 
       <ModalDetailRelance
         relance={ouvert}
-        onFermer={() => setOuvert(null)}
+        onFermer={() => { setOuvert(null); setCleAuto(null) }}
         onMajStatut={onMajStatut}
-        onArchiver={onArchiver}
-        onSauvegarderNote={onSauvegarderNote}
+        // Pas d'archivage sur un envoi du robot : masquer une ligne de son
+        // journal reecrirait l'historique d'envoi, et c'est la seule trace.
+        onArchiver={cleAuto ? undefined : onArchiver}
+        onSauvegarderNote={cleAuto ? sauvegarderNoteAuto : onSauvegarderNote}
         commentaires={commentaires}
         onSauvegarderCommentaire={onSauvegarderCommentaire}
       />
