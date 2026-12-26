@@ -1,7 +1,9 @@
 // Vue nébuleuse : regroupement par code_groupement avec expand factures consolidées
-import React, { useState, useTransition } from 'react'
+import React, { useState, useMemo, useTransition } from 'react'
 import type { GroupeNebuleuse, FactureDetail, StatutFacture, CommentaireFacture } from '../../types/client'
+import type { AlerteScore } from '../../hooks/useAlertesScore'
 import { LignesFactures } from './LignesFactures'
+import { RisqueCell } from './RelanceRisqueCell'
 import { Pagination } from '../Pagination'
 import { IcNetwork } from '../Icones'
 
@@ -18,28 +20,48 @@ interface Props {
   commentaires?: Map<string, CommentaireFacture>
   onOuvrirCommentaire?: (fac: FactureDetail) => void
   recherche?: string
+  /** Scores recalculés chaque nuit, la MÊME source que l'onglet Compte client.
+   *  Avant, la nébuleuse lisait `clients.score_risque`, un champ figé sur la
+   *  ligne client, pendant que Compte client lisait `alertes_score` : deux
+   *  chiffres différents pour le même client, et un `?? 0` qui transformait
+   *  « pas de score » en « score 0 ». */
+  alertesSignal?: Map<string, AlerteScore>
+  /** Pièces actives par client, recalculées depuis le cache des factures —
+   *  même carte que celle passée à TableComptesClients. */
+  nbPiecesParClient?: Map<string, number>
 }
 
 function fmt(n: number) {
   return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 }
 
-function classeScore(note: number) {
-  if (note <= 40) return { bar: 'bg-emerald-500', txt: 'text-emerald-600' }
-  if (note <= 70) return { bar: 'bg-amber-500', txt: 'text-amber-600' }
-  return { bar: 'bg-red-500', txt: 'text-red-600' }
-}
-
 const PAGE_SIZE = 25
+
+// Deux colonnes n'affichent plus le champ dont elles portent le nom : Risque
+// vient de `alertes_score`, Pièces actives du cache des factures. Elles
+// passent donc par un accesseur — trier sur le nom de champ classerait sur un
+// chiffre que personne ne voit, le défaut déjà corrigé dans
+// TableComptesClients.
+const COL_RISQUE = 'note_risque'
+const COL_PIECES = 'nb_impayees'
 
 type SortDir = 'asc' | 'desc'
 
-function sortRows<T extends Record<string, unknown>>(data: T[], col: keyof T, dir: SortDir): T[] {
+/** `videEnBas` : un groupe sans score n'a pas un petit score, il n'en a pas.
+ *  Il reste en bas dans les deux sens, sinon inverser le tri remonterait en
+ *  tête d'une liste de risque des groupes qu'on ne sait pas noter. */
+function sortRows<T>(data: T[], valeur: (row: T) => unknown, dir: SortDir, videEnBas = false): T[] {
   return [...data].sort((a, b) => {
-    const av = a[col] ?? '', bv = b[col] ?? ''
-    const cmp = typeof av === 'number' && typeof bv === 'number'
-      ? av - bv
-      : String(av).localeCompare(String(bv), 'fr-FR', { numeric: true })
+    const av = valeur(a), bv = valeur(b)
+    if (videEnBas) {
+      const aVide = av === null || av === undefined
+      const bVide = bv === null || bv === undefined
+      if (aVide || bVide) return aVide && bVide ? 0 : aVide ? 1 : -1
+    }
+    const x = av ?? '', y = bv ?? ''
+    const cmp = typeof x === 'number' && typeof y === 'number'
+      ? x - y
+      : String(x).localeCompare(String(y), 'fr-FR', { numeric: true })
     return dir === 'asc' ? cmp : -cmp
   })
 }
@@ -67,13 +89,51 @@ function ColTh({ label, col, sort, dir, onSort, align = 'left' }: {
   )
 }
 
-export function TableNebuleuse({ groupes, chargement, getFactures, estChargement, onExpand, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, commentaires, onOuvrirCommentaire, recherche }: Props) {
+export function TableNebuleuse({ groupes, chargement, getFactures, estChargement, onExpand, onStatutChange, onStatutsChange, onNePasRelancerChange, onHistorique, commentaires, onOuvrirCommentaire, recherche, alertesSignal, nbPiecesParClient }: Props) {
   const [ouvert, setOuvert] = useState<string | null>(null)
   const [zerosVisibles, setZerosVisibles] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(0)
   const [, startTransition] = useTransition()
   const [sortCol, setSortCol] = useState<string>('encours_total')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
+
+  // LES DEUX COLONNES CALCULÉES, UNE SEULE FOIS.
+  //
+  // TableComptesClients impose de reproduire à l'identique l'expression du
+  // <tbody> dans la fonction de tri. La règle tient tant qu'on y pense ; ici
+  // on calcule une fois et le tri comme l'affichage lisent cet objet, donc
+  // ils ne peuvent plus diverger.
+  const derives = useMemo(() => {
+    const m = new Map<string, { score: number | null; gele: boolean; nbPieces: number }>()
+    for (const g of groupes) {
+      // LE SCORE DU GROUPE EST CELUI DE SON CLIENT LE PLUS RISQUÉ, et un
+      // client gelé ne tient ce rôle que si aucun client actif n'a de score :
+      // le gel veut dire « hors cycle de relance », pas « sans risque », mais
+      // il ne doit pas teinter en rouge un groupe dont les comptes vivants
+      // vont bien.
+      let score: number | null = null
+      let gele = false
+      for (const code of g.codes_clients) {
+        const a = alertesSignal?.get(code)
+        if (!a || a.est_gele) continue
+        if (score === null || a.score_risque > score) score = a.score_risque
+      }
+      if (score === null) {
+        for (const code of g.codes_clients) {
+          const a = alertesSignal?.get(code)
+          if (!a) continue
+          if (score === null || a.score_risque > score) { score = a.score_risque; gele = true }
+        }
+      }
+      // Même repli que dans Compte client : quand le cache des factures ne
+      // connaît pas un client, on retombe sur la statistique SQL de sa ligne.
+      const nbPieces = g.clients.reduce(
+        (s, c) => s + (nbPiecesParClient?.get(c.code_dso) ?? c.nb_impayees), 0
+      )
+      m.set(g.groupe_key, { score, gele, nbPieces })
+    }
+    return m
+  }, [groupes, alertesSignal, nbPiecesParClient])
 
   function handleSort(col: string) {
     setSortCol(prev => {
@@ -87,7 +147,13 @@ export function TableNebuleuse({ groupes, chargement, getFactures, estChargement
     setPage(0)
   }
 
-  const groupesTries = sortRows(groupes as unknown as Record<string, unknown>[], sortCol, sortDir) as unknown as GroupeNebuleuse[]
+  function valeurTri(g: GroupeNebuleuse): unknown {
+    const d = derives.get(g.groupe_key)
+    if (sortCol === COL_RISQUE) return d?.score ?? null
+    if (sortCol === COL_PIECES) return d?.nbPieces ?? 0
+    return (g as unknown as Record<string, unknown>)[sortCol]
+  }
+  const groupesTries = sortRows(groupes, valeurTri, sortDir, sortCol === COL_RISQUE)
   const totalPages = Math.ceil(groupesTries.length / PAGE_SIZE)
   const groupesPage = groupesTries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
@@ -130,14 +196,14 @@ export function TableNebuleuse({ groupes, chargement, getFactures, estChargement
             <ColTh label="Nom" col="nom_groupe" {...thProps} align="left" />
             <ColTh label="Encours consolidé" col="encours_total" {...thProps} align="right" />
             <ColTh label="Clients" col="nb_clients" {...thProps} align="center" />
-            <ColTh label="Fac. impayées" col="nb_impayees" {...thProps} align="center" />
-            <ColTh label="Score Risque" col="note_risque" {...thProps} align="left" />
+            <ColTh label="Pièces actives" col={COL_PIECES} {...thProps} align="center" />
+            <ColTh label="Risque" col={COL_RISQUE} {...thProps} align="left" />
           </tr>
         </thead>
         <tbody>
           {groupesPage.map(g => {
             const estOuvert = ouvert === g.groupe_key
-            const sc = classeScore(g.note_risque)
+            const d = derives.get(g.groupe_key)
             const estGroupe = g.nb_clients > 1
             const factures = estOuvert ? getFactures(g.codes_clients) : []
             return (
@@ -184,17 +250,18 @@ export function TableNebuleuse({ groupes, chargement, getFactures, estChargement
                   <td className="px-3 py-2 text-center">
                     <span className="text-sm font-bold text-ockham-teal tabular-nums">{g.nb_clients}</span>
                   </td>
+                  {/* Le dénominateur « / 699 » comptait TOUTES les pièces
+                      jamais émises au groupe, soldées comprises. Mis en face
+                      d'un nombre de pièces encore ouvertes, il se lisait comme
+                      un taux d'impayé — qu'il n'était pas. */}
                   <td className="px-3 py-2 text-center">
-                    <span className={`text-sm font-bold tabular-nums ${g.nb_impayees > 0 ? 'text-amber-600' : 'text-gray-400'}`}>{g.nb_impayees}</span>
-                    <span className="text-gray-300 text-xs"> / {g.nb_factures}</span>
+                    <span className={`text-sm font-bold tabular-nums ${(d?.nbPieces ?? 0) > 0 ? 'text-gray-800' : 'text-gray-300'}`}>{d?.nbPieces ?? 0}</span>
                   </td>
+                  {/* La même cellule que dans Compte client, pas une seconde
+                      échelle : celle d'ici virait au vert dès 40 quand l'autre
+                      restait neutre jusqu'à 56. */}
                   <td className="px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-14 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div className={`h-full rounded-full ${sc.bar}`} style={{ width: `${g.note_risque}%` }} />
-                      </div>
-                      <span className={`text-xs font-bold tabular-nums ${sc.txt}`}>{g.note_risque}</span>
-                    </div>
+                    <RisqueCell score={d?.score ?? null} frozen={d?.gele ?? false} />
                   </td>
                 </tr>
 

@@ -622,6 +622,8 @@ export function PageCompteClient() {
           commentaires={commentaires}
           onOuvrirCommentaire={setFacCommentaire}
           recherche={comptes.recherche}
+          alertesSignal={alertesSignal}
+          nbPiecesParClient={comptes.nbPiecesParClient}
         />
       )}
 
