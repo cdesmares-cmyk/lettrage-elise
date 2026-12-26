@@ -537,6 +537,9 @@ function replyToValide(brut: string | null | undefined): string | null {
 }
 interface PendingEmail {
   to: string[]; objet: string; html: string
+  /** Adresse de reponse retenue pour CE client : celle de son responsable
+   *  relance, sinon celle de l'organisation. Deja validee. */
+  replyTo: string | null
   codeDso: string; nomClient: string; montantDu: number
   facturesEligibles: { numero_piece: string; montant_ttc: number; reste_du: number; date_echeance: string | null; axonaut_pdf_url: string | null }[]
   scenarioId: string
@@ -666,7 +669,7 @@ Deno.serve(async (req: Request) => {
       // 3. Clients éligibles
       const { data: clients } = await supabase
         .from('clients')
-        .select('code_dso, nom, delai_echeance_jours, relance_bloquee')
+        .select('code_dso, nom, delai_echeance_jours, relance_bloquee, responsable_relance_id')
         .eq('organisation_id', orgId)
         .eq('relance_auto_active', true)
         .eq('relance_auto_alerte', false)
@@ -679,6 +682,56 @@ Deno.serve(async (req: Request) => {
           relance_auto_dernier_message: '0 envoyé · 0 ignoré · 0 erreur',
         } as never).eq('id', orgId)
         continue
+      }
+
+      // 3 bis. LE BOUTON « RÉPONDRE » VA AU RESPONSABLE RELANCE DU COMPTE.
+      //
+      // Chaque Credit Manager garde son portefeuille : le client répond à la
+      // personne qui pilote son recouvrement, et non à une boîte commune
+      // qu'il faut ensuite redistribuer. Sans responsable sur le compte, on
+      // retombe sur l'adresse de l'organisation réglée dans Réglages ›
+      // Relance — le comportement d'avant, inchangé pour tous les comptes non
+      // attribués.
+      //
+      // L'EXPÉDITEUR, LUI, NE BOUGE PAS. Le From reste le domaine vérifié
+      // chez Resend : une adresse arbitraire se ferait refuser en 403, de
+      // nuit, sans témoin. Seul le Reply-To est redirigé, ce qui suffit — le
+      // client répond, la réponse arrive chez le bon gestionnaire.
+      //
+      // FILTRÉ SUR L'ORGANISATION BIEN QUE LES IDS VIENNENT DE SES CLIENTS.
+      // La fonction tourne avec la clé de service, donc sans RLS : ce filtre
+      // n'est pas une ceinture de plus, c'est la seule. Un
+      // responsable_relance_id pointant hors de l'organisation — reprise de
+      // données, import — dirigerait sinon les réponses d'un client chez un
+      // tiers.
+      //
+      // `actif` : un compte désactivé (migration 221) n'a plus forcément de
+      // boîte vivante. On ne renvoie pas un client vers une adresse morte, on
+      // repasse sur celle de l'organisation.
+      const idsResponsables = [...new Set(
+        clients
+          .map(c => c.responsable_relance_id as string | null)
+          .filter((v): v is string => !!v)
+      )]
+      const replyToParResponsable = new Map<string, string>()
+      if (idsResponsables.length) {
+        const { data: responsables, error: errResp } = await supabase
+          .from('utilisateurs')
+          .select('id, email')
+          .eq('organisation_id', orgId)
+          .eq('actif', true)
+          .in('id', idsResponsables)
+        // Une lecture ratée n'arrête pas la nuit : la carte reste vide et tout
+        // le monde repart sur l'adresse de l'organisation. Perdre la
+        // redirection coûte un tri manuel ; perdre le lot coûte les relances.
+        if (errResp) {
+          console.warn(`[relance-auto] org ${orgId} : responsables illisibles (${errResp.message}) — repli sur l'adresse de l'organisation`)
+        }
+        for (const u of (responsables ?? [])) {
+          const a = replyToValide(u.email as string | null)
+          if (a) replyToParResponsable.set(u.id as string, a)
+        }
+        console.log(`[relance-auto] org ${orgId} : ${replyToParResponsable.size}/${idsResponsables.length} responsable(s) relance avec une adresse exploitable`)
       }
 
       // 4. Chargement batch : dédup + contacts + factures + avoirs + crédits 411 en 5 requêtes
@@ -813,6 +866,9 @@ Deno.serve(async (req: Request) => {
         const codeDso             = client.code_dso as string
         const nomClient           = client.nom as string
         const delaiEcheanceClient = (client.delai_echeance_jours as number | null) ?? delaiEcheanceOrg
+        // Responsable attribué et joignable, sinon l'adresse de l'organisation.
+        const idResponsable       = client.responsable_relance_id as string | null
+        const replyToClient       = (idResponsable ? replyToParResponsable.get(idResponsable) : null) ?? replyToOrg
 
         // STOP : relances suspendues par decision humaine. Verifie AVANT la
         // deduplication, parce que c'est un motif plus fort — et parce que le
@@ -915,8 +971,11 @@ Deno.serve(async (req: Request) => {
         const html = buildHtml(corps, lignes, signatureAuto, lignesAvoirs)
 
         decisions.push({ org: orgNom, client: codeDso, nom: nomClient, decision: 'relance',
-          detail: `${facturesEligibles.length} facture(s), ${fmtEuros(montantNet)} du, vers ${destinataires.join(', ')}` })
-        pending.push({ to: destinataires, objet, html, codeDso, nomClient, montantDu, facturesEligibles, scenarioId: scenario.id as string })
+          // Le reply_to figure dans la decision : la simulation doit permettre
+          // de verifier la redirection AVANT la nuit, sans lire les en-tetes
+          // d'un mail deja parti.
+          detail: `${facturesEligibles.length} facture(s), ${fmtEuros(montantNet)} du, vers ${destinataires.join(', ')}, reponses vers ${replyToClient ?? 'expediteur'}` })
+        pending.push({ to: destinataires, objet, html, codeDso, nomClient, montantDu, facturesEligibles, scenarioId: scenario.id as string, replyTo: replyToClient })
       }
 
       // 6. Envoi par batch de 100 + logs en batch
@@ -933,7 +992,12 @@ Deno.serve(async (req: Request) => {
           from: fromOrg, to: p.to, subject: p.objet, html: p.html,
           // Omis plutot que mis a null : Resend valide le champ des qu'il est
           // present, et un null ferait tomber le lot.
-          ...(replyToOrg ? { reply_to: replyToOrg } : {}),
+          //
+          // PAR EMAIL ET NON PAR ORGANISATION depuis que le responsable
+          // relance du compte prend la main : un lot de cent peut porter cent
+          // adresses de reponse differentes, et Resend l'accepte — le batch
+          // est une liste de messages complets, pas un message diffuse.
+          ...(p.replyTo ? { reply_to: p.replyTo } : {}),
         }))
         const ids     = await envoyerAvecRepli(payload)
 

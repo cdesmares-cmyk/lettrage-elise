@@ -215,7 +215,7 @@ export function TabModeAutoRelance() {
 
       <div>
         <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
-          Adresse de réponse
+          Adresse de réponse par défaut
         </label>
         <input
           type="email"
@@ -236,6 +236,17 @@ export function TabModeAutoRelance() {
             Les relances automatiques partent d'une adresse générique. Renseignez ici la boîte qui doit
             recevoir les réponses quand le client clique sur « Répondre ». Vide : les réponses vont à
             l'adresse d'expédition, que personne ne relève.
+          </p>
+        )}
+        {/* La règle de priorité est écrite ici parce que c'est ici qu'on se
+            demande où partent les réponses. Sans cette ligne, un
+            administrateur qui change l'adresse ci-dessus croit l'avoir
+            changée pour tout le monde. */}
+        {!replyToDouteux && (
+          <p className="text-[11px] text-gray-400 mt-1.5">
+            <span className="font-semibold text-gray-500">Un compte avec un responsable relance ne
+            l'utilise pas :</span> ses réponses vont au gestionnaire désigné dans sa fiche client.
+            Cette adresse ne sert qu'aux comptes sans responsable.
           </p>
         )}
       </div>
