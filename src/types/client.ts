@@ -24,6 +24,10 @@ export interface CompteClient {
   note_risque: number
   siret: string | null
   relance_auto_alerte: boolean
+  /** Le compte est inscrit au robot de relance. Servi par la vue depuis la
+   *  migration 226 : tant qu'elle n'est pas jouee, le champ vaut false
+   *  partout et le filtre « Auto » ne retient personne. */
+  relance_auto_active: boolean
   note_client: string | null
   a_suivre: boolean
   /** STOP : aucune relance possible depuis Ockham. Decision humaine, a

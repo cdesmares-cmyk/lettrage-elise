@@ -16,6 +16,9 @@ interface RowCompteClient {
   nb_factures_total: number; nb_impayees: number; encours_total: number; derniere_emission: string | null; siret: string | null
   score_risque: number | null
   relance_auto_alerte: boolean | null
+  /** Migration 226. Absent de la vue avant elle : le select est en `*`, donc
+   *  le champ arrive `undefined` plutot que de faire echouer la requete. */
+  relance_auto_active: boolean | null
   note_client: string | null
   a_suivre: boolean | null
   relance_bloquee: boolean | null
@@ -260,6 +263,7 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
           statut_juridique: r.statut_juridique as StatutJuridique | null,
           note_risque: r.score_risque ?? 0,
           relance_auto_alerte: r.relance_auto_alerte ?? false,
+          relance_auto_active: r.relance_auto_active ?? false,
           a_suivre: r.a_suivre ?? false,
           relance_bloquee: r.relance_bloquee ?? false,
           relance_bloquee_motif: r.relance_bloquee_motif ?? null,

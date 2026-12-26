@@ -257,21 +257,24 @@ export function BarreFiltrePilotage({
 
           <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
-              Comptes suspendus
+              Mode de relance
             </p>
+            {/* CHAQUE ETAT A SA COULEUR, et ce n'est pas de la decoration :
+                les trois repondent a des questions opposees. Ardoise pour les
+                comptes bloques, teal pour ceux qui partent tout seuls, gris
+                pour l'absence de filtre. Une seule couleur pour les trois
+                obligerait a relire le libelle a chaque fois. */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {([
-                ['tous',      'Tous'],
-                ['seulement', 'Seulement les suspendus'],
-                ['exclure',   'Les exclure'],
-              ] as const).map(([val, label]) => (
+                ['suspendus', 'Suspendus', 'border-slate-600 bg-slate-600 text-white'],
+                ['auto',      'Auto',      'border-ockham-teal bg-ockham-teal text-white'],
+                ['tous',      'Tous',      'border-gray-500 bg-gray-500 text-white'],
+              ] as const).map(([val, label, actif]) => (
                 <button
                   key={val}
-                  onClick={() => majChamp('suspendus', val)}
+                  onClick={() => majChamp('modeRelance', val)}
                   className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                    filtre.suspendus === val
-                      ? 'border-slate-600 bg-slate-600 text-white'
-                      : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                    filtre.modeRelance === val ? actif : 'border-gray-200 text-gray-500 hover:border-gray-300'
                   }`}
                 >
                   {label}
@@ -279,8 +282,11 @@ export function BarreFiltrePilotage({
               ))}
             </div>
             <p className="text-[10px] text-gray-400 mt-1.5 leading-snug">
-              Un compte suspendu reste compté dans tous les indicateurs : seules ses relances sont
-              bloquées.
+              <span className="font-semibold text-gray-500">Auto</span> : les comptes inscrits au robot
+              de relance. <span className="font-semibold text-gray-500">Suspendus</span> : ceux dont les
+              relances sont bloquées — ils restent comptés dans tous les indicateurs, seules leurs
+              relances le sont. Un compte peut être dans les deux : la suspension met un veto sur
+              l'automatique sans le débrancher.
             </p>
           </div>
 
